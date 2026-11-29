@@ -1,4 +1,3 @@
-
 import { Injectable, inject } from '@angular/core';
 
 import {
@@ -22,6 +21,10 @@ import {
   MatchScheduleTeamDrawResponse,
   MatchScheduleGenerationResponse
 } from '../models/match-schedule/match-schedule-generation.model';
+
+import {
+  MatchSchedulePreviewResponse
+} from '../models/match-schedule/match-schedule-preview.model';
 
 @Injectable({
   providedIn: 'root'
@@ -148,6 +151,20 @@ export class MatchScheduleService {
         responseType: 'blob',
         observe: 'response'
       }
+    );
+  }
+
+  // =====================================
+  // 8. SMART MATCH SCHEDULE PREVIEW
+  // =====================================
+
+  previewSchedule(
+    request: MatchScheduleCreateRequest
+  ): Observable<MatchSchedulePreviewResponse> {
+
+    return this.http.post<MatchSchedulePreviewResponse>(
+      `${this.apiUrl}/preview`,
+      request
     );
   }
 }

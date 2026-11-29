@@ -369,3 +369,12 @@
 @media (max-width: 360px) {
   .playoff-summary > .row { grid-template-columns: 1fr; }
 }
+
+// =====================================
+// SMART SCHEDULE PREVIEW STATUS
+// =====================================
+.schedule-preview-status {
+  margin-top: 24px;
+  overflow-wrap: anywhere;
+  strong { display: block; margin-bottom: 6px; }
+}
