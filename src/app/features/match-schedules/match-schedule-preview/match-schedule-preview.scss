@@ -1,0 +1,258 @@
+// =====================================
+// 1. SHARED PREVIEW THEME
+// =====================================
+:host {
+  display: block;
+  --preview-primary: #4f46e5;
+  --preview-heading: #0f172a;
+  --preview-muted: #64748b;
+  --preview-border: #e2e8f0;
+}
+
+// =====================================
+// 2. CAPACITY ANALYSIS CONTAINER
+// =====================================
+.capacity-analysis {
+  background: linear-gradient(145deg, #fff, #f8fafc);
+  border-color: var(--preview-border) !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .05);
+  color: #334155;
+
+  h5, h6 {
+    color: var(--preview-heading);
+    font-weight: 700;
+  }
+
+  h5 {
+    font-size: 1.15rem;
+    > .bi { color: var(--preview-primary); }
+  }
+
+  .badge {
+    padding: 8px 12px;
+    font-weight: 600;
+    white-space: normal;
+    line-height: 1.4;
+  }
+}
+
+// =====================================
+// 3. CAPACITY SUMMARY CARDS
+// =====================================
+.capacity-stat-card {
+  --stat-accent: #4f46e5;
+  --stat-background: #eef2ff;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #fff;
+  border-color: var(--preview-border) !important;
+  border-top: 3px solid var(--stat-accent) !important;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, .04);
+
+  > .small {
+    align-items: flex-start !important;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+
+    .bi {
+      display: inline-grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      border-radius: 8px;
+      background: var(--stat-background);
+      color: var(--stat-accent);
+    }
+  }
+
+  > .fs-3 {
+    margin-top: auto;
+    color: var(--stat-accent);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+}
+
+.capacity-analysis > .row > div:nth-child(2n) .capacity-stat-card {
+  --stat-accent: #2563eb;
+  --stat-background: #eff6ff;
+}
+
+.capacity-analysis:has(.text-bg-success) > .row > div:last-child .capacity-stat-card {
+  --stat-accent: #047857;
+  --stat-background: #ecfdf5;
+}
+
+.capacity-analysis:has(.text-bg-danger) > .row > div:last-child .capacity-stat-card {
+  --stat-accent: #b91c1c;
+  --stat-background: #fef2f2;
+}
+
+// =====================================
+// 4. CAPACITY UTILIZATION
+// =====================================
+.capacity-utilization {
+  padding: 20px;
+  background: #fff;
+  border: 1px solid var(--preview-border);
+  border-radius: 14px;
+
+  .progress {
+    height: 18px;
+    border-radius: 8px;
+    background-color: #e2e8f0;
+  }
+
+  .progress-bar {
+    transition: width .25s ease;
+  }
+
+  .fw-bold { font-variant-numeric: tabular-nums; }
+}
+
+// =====================================
+// 5. DAILY CAPACITY CONFIGURATION
+// =====================================
+.capacity-configuration {
+  > div { min-width: 0; }
+
+  dt {
+    color: var(--preview-muted) !important;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  dd {
+    color: var(--preview-heading);
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// =====================================
+// 6. VALIDATION MESSAGES
+// =====================================
+.alert {
+  border-radius: 12px;
+  padding: 16px;
+  font-size: .875rem;
+  line-height: 1.6;
+}
+
+// =====================================
+// 7. RESPONSIVE LAYOUT
+// =====================================
+@media (max-width: 575.98px) {
+  .capacity-analysis h5 { font-size: 1rem; }
+  .capacity-stat-card { padding: 12px !important; }
+  .capacity-stat-card > .small {
+    flex-wrap: wrap;
+    font-size: .78rem;
+  }
+  .capacity-utilization { padding: 12px; }
+  .capacity-utilization > .d-flex:first-child { flex-wrap: wrap; }
+}
+
+@media (max-width: 360px) {
+  .capacity-analysis > .row > .col-6,
+  .capacity-configuration > .col-6 { width: 100%; }
+}
+
+// =====================================
+// 8. REDUCED MOTION ACCESSIBILITY
+// =====================================
+@media (prefers-reduced-motion: reduce) {
+  .capacity-utilization .progress-bar { transition: none; }
+}
+
+// =====================================
+// 9. BALANCE AND CONSTRAINT CONTAINERS
+// =====================================
+.balance-analysis, .constraint-analysis {
+  background: linear-gradient(145deg, #fff, #f8fafc);
+  border-color: var(--preview-border) !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .05);
+  color: #334155;
+
+  h5 {
+    color: var(--preview-heading);
+    font-size: 1.15rem;
+    font-weight: 700;
+    > .bi { color: var(--preview-primary); }
+  }
+
+  .badge {
+    padding: 8px 12px;
+    font-weight: 600;
+    white-space: normal;
+    line-height: 1.4;
+  }
+}
+
+// =====================================
+// 10. BALANCE SCORE RATING COLORS
+// =====================================
+.score-excellent { --score-color: #047857; --score-bg: #ecfdf5; }
+.score-very-good { --score-color: #4d7c0f; --score-bg: #f7fee7; }
+.score-good { --score-color: #2563eb; --score-bg: #eff6ff; }
+.score-fair { --score-color: #b45309; --score-bg: #fffbeb; }
+.score-poor { --score-color: #b91c1c; --score-bg: #fef2f2; }
+.score-neutral { --score-color: #64748b; --score-bg: #f1f5f9; }
+
+.balance-analysis .badge {
+  color: var(--score-color, #64748b);
+  background-color: var(--score-bg, #f1f5f9);
+}
+
+// =====================================
+// 11. CIRCULAR BALANCE SCORE CARDS
+// =====================================
+.balance-score-card {
+  background: #fff;
+  border-color: var(--preview-border) !important;
+  border-top: 3px solid var(--score-color, #64748b) !important;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, .04);
+  color: var(--score-color, #64748b);
+
+  h6 { color: var(--preview-heading); }
+  .balance-score-ring { max-width: 100%; height: auto; }
+  .balance-ring-track { stroke: #e2e8f0; }
+  .balance-ring-progress { transition: stroke-dasharray .25s ease; }
+  .balance-score-value { font-variant-numeric: tabular-nums; }
+  .balance-score-rating {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--score-bg, #f1f5f9);
+    font-size: .875rem;
+  }
+}
+
+// =====================================
+// 12. INDIVIDUAL CONSTRAINT RESULTS
+// =====================================
+.constraint-result {
+  background: #fff;
+  border-color: var(--preview-border) !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, .03);
+  font-size: .9rem;
+  min-width: 0;
+  > span:first-child { overflow-wrap: anywhere; }
+  .constraint-status { white-space: nowrap; font-size: .85rem; }
+}
+
+// =====================================
+// 13. BALANCE RESPONSIVE ACCESSIBILITY
+// =====================================
+@media (max-width: 575.98px) {
+  .balance-analysis h5, .constraint-analysis h5 { font-size: 1rem; }
+  .balance-score-card .balance-score-ring { width: 120px; }
+  .constraint-result { padding: 12px !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .balance-ring-progress { transition: none !important; }
+}

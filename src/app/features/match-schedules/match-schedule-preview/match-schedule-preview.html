@@ -1,0 +1,253 @@
+<!-- =====================================
+     1. SMART SCHEDULE CAPACITY ANALYSIS
+====================================== -->
+@if (capacity; as c) {
+  <section class="capacity-analysis border rounded-4 p-3 p-md-4 mb-4"
+           aria-labelledby="capacity-heading">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+      <h5 id="capacity-heading" class="mb-0">
+        <i class="bi bi-bar-chart me-2" aria-hidden="true"></i>
+        Schedule Capacity Analysis
+      </h5>
+      <span class="badge" [ngClass]="sufficientCapacity ? 'text-bg-success' : 'text-bg-danger'">
+        {{ sufficientCapacity ? 'Sufficient Capacity' : 'Insufficient Capacity' }}
+      </span>
+    </div>
+
+    <!-- =====================================
+         2. CAPACITY SUMMARY CARDS
+    ====================================== -->
+    <div class="row g-3 mb-4">
+      @for (stat of [
+        { label: 'Total Teams', value: c.totalTeams, icon: 'bi-people' },
+        { label: 'League Matches', value: c.totalLeagueMatches, icon: 'bi-list-ol' },
+        { label: 'Playoff Matches', value: c.totalPlayoffMatches, icon: 'bi-trophy' },
+        { label: 'Required Matches', value: c.totalRequiredMatches, icon: 'bi-calendar-event' },
+        { label: 'Playing Days', value: c.availablePlayingDays, icon: 'bi-calendar-days' },
+        { label: 'Available Slots', value: c.totalAvailableSlots, icon: 'bi-clock' },
+        { label: 'Number of Grounds', value: c.numberOfGrounds, icon: 'bi-geo-alt' },
+        { label: sufficientCapacity ? 'Spare Slots' : 'Additional Slots Required',
+          value: sufficientCapacity ? c.spareSlots : additionalSlotsRequired, icon: 'bi-calendar-check' }
+      ]; track stat.label) {
+        <div class="col-6 col-lg-3">
+          <div class="capacity-stat-card border rounded-3 p-3 h-100">
+            <div class="d-flex align-items-center gap-2 text-muted small mb-2">
+              <i class="bi" [ngClass]="stat.icon" aria-hidden="true"></i>
+              <span>{{ stat.label }}</span>
+            </div>
+            <div class="fs-3 fw-bold">{{ stat.value | number:'1.0-0' }}</div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- =====================================
+         3. CAPACITY UTILIZATION
+    ====================================== -->
+    <div class="capacity-utilization mb-4">
+      <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+        <span class="fw-semibold">Required Capacity Utilization</span>
+        <span class="fw-bold" [class.text-danger]="!sufficientCapacity">
+          {{ capacityUtilizationPercentage | number:'1.0-2' }}%
+        </span>
+      </div>
+      <div class="progress" role="progressbar"
+           aria-label="Required capacity utilization (capped at 100 percent)"
+           [attr.aria-valuenow]="capacityProgressWidth"
+           aria-valuemin="0" aria-valuemax="100"
+           [attr.aria-valuetext]="(capacityUtilizationPercentage | number:'1.0-2') + '% required'">
+        <div class="progress-bar"
+             [ngClass]="sufficientCapacity ? 'bg-success' : 'bg-danger'"
+             [style.width.%]="capacityProgressWidth"></div>
+      </div>
+      <div class="d-flex justify-content-between flex-wrap gap-2 small text-muted mt-2">
+        <span>Required: {{ c.totalRequiredMatches }} slots</span>
+        <span>Available: {{ c.totalAvailableSlots }} slots</span>
+      </div>
+    </div>
+
+    <!-- =====================================
+         4. DAILY CAPACITY CONFIGURATION
+    ====================================== -->
+    <h6 class="fw-semibold mb-3">Daily Capacity Configuration</h6>
+    <dl class="row g-3 mb-4 capacity-configuration">
+      @for (detail of [
+        { label: 'Daily Playing Minutes', value: c.dailyPlayingMinutes },
+        { label: 'Match Duration (Minutes)', value: c.matchDurationMinutes },
+        { label: 'Break Between Matches (Minutes)', value: c.breakBetweenMatchesMinutes },
+        { label: 'Slots per Ground per Day', value: c.slotsPerGroundPerDay },
+        { label: 'Total Slots per Day', value: c.slotsPerDay },
+        { label: 'Total Calendar Days', value: c.totalCalendarDays }
+      ]; track detail.label) {
+        <div class="col-6 col-lg-4">
+          <dt class="small text-muted fw-normal">{{ detail.label }}</dt>
+          <dd class="fw-semibold mb-0">{{ detail.value }}</dd>
+        </div>
+      }
+    </dl>
+
+    <!-- =====================================
+         5. CAPACITY VALIDATION RESULT
+    ====================================== -->
+    @if (sufficientCapacity) {
+      <div class="alert alert-success mb-0" role="status">
+        <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
+        <strong>Sufficient match slots available.</strong>
+        {{ c.spareSlots }} spare slots remaining.
+        <div class="small mt-1">Capacity alone does not guarantee successful allocation or fairness validation.</div>
+      </div>
+    } @else {
+      <div class="alert alert-danger mb-0" role="status">
+        <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+        <strong>Insufficient match slots available.</strong>
+        {{ additionalSlotsRequired }} additional slots required.
+        <div class="small mt-1">Adjust playing days, daily timings or grounds and preview again.</div>
+      </div>
+    }
+  </section>
+} @else if (previewResponse) {
+  <div class="alert alert-warning" role="status">
+    Capacity analysis is unavailable for this preview.
+  </div>
+}
+
+<!-- =====================================
+     6. SCHEDULE BALANCE ANALYSIS
+====================================== -->
+@if (previewResponse) {
+  <section class="balance-analysis border rounded-4 p-3 p-md-4 mb-4"
+           aria-labelledby="balance-heading">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+      <h5 id="balance-heading" class="mb-0">
+        <i class="bi bi-bar-chart me-2" aria-hidden="true"></i>
+        Schedule Balance Analysis
+      </h5>
+      <span class="badge" [ngClass]="getScoreClass(overallBalanceScore)">
+        {{ getScoreRating(overallBalanceScore) }}
+      </span>
+    </div>
+    <p class="small text-muted mb-4">
+      Balance scores describe match distribution on a scale of 0 to 100.
+      They do not replace mandatory constraint validation.
+    </p>
+
+    <!-- =====================================
+         7. BALANCE SCORE CARDS
+    ====================================== -->
+    <div class="row g-3">
+      @for (item of [
+        { label: 'Overall Balance', score: overallBalanceScore, description: 'Combined day and team balance' },
+        { label: 'Day Balance', score: dayBalanceScore, description: 'Distribution across playing days' },
+        { label: 'Team Balance', score: teamBalanceScore, description: 'Distribution for individual teams' }
+      ]; track item.label) {
+        <div class="col-12 col-md-4">
+          <div class="balance-score-card border rounded-3 p-3 h-100 text-center"
+               [ngClass]="getScoreClass(item.score)">
+            <svg class="balance-score-ring d-block mx-auto" width="140" height="140"
+                 viewBox="0 0 120 120" role="img"
+                 [attr.aria-label]="item.label + ': ' + (item.score === null ? 'Not Evaluated' : item.score + ' out of 100')">
+              <circle class="balance-ring-track" cx="60" cy="60" r="49"
+                      fill="none" stroke="#e2e8f0" stroke-width="9" />
+              @if (item.score !== null) {
+                <circle class="balance-ring-progress" cx="60" cy="60" r="49"
+                        fill="none" stroke="currentColor" stroke-width="9"
+                        pathLength="100" stroke-linecap="butt"
+                        [attr.stroke-dasharray]="getScoreProgress(item.score) + ' 100'"
+                        transform="rotate(-90 60 60)" />
+              }
+              <text class="balance-score-value" x="60" y="60" text-anchor="middle"
+                    fill="currentColor" font-size="23" font-weight="700">
+                {{ item.score === null ? '—' : (item.score | number:'1.0-2') }}
+              </text>
+              @if (item.score !== null) {
+                <text x="60" y="78" text-anchor="middle" fill="currentColor" font-size="11">/ 100</text>
+              }
+            </svg>
+            <h6 class="fw-semibold mt-2 mb-1">{{ item.label }}</h6>
+            <div class="balance-score-rating fw-semibold mb-2">{{ getScoreRating(item.score) }}</div>
+            <p class="small text-muted mb-0">{{ item.description }}</p>
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (!validationPerformed) {
+      <div class="alert alert-secondary mt-3 mb-0" role="status">
+        <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
+        Balance scores have not been evaluated for this preview.
+      </div>
+    }
+  </section>
+}
+
+
+<!-- =====================================
+     8. MANDATORY CONSTRAINT VALIDATION
+====================================== -->
+@if (previewResponse) {
+  <section class="constraint-analysis border rounded-4 p-3 p-md-4 mb-4"
+           aria-labelledby="constraint-heading">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+      <h5 id="constraint-heading" class="mb-0">
+        <i class="bi bi-shield-check me-2" aria-hidden="true"></i>
+        Schedule Constraint Validation
+      </h5>
+      @switch (mandatoryConstraintStatus) {
+        @case ('PASSED') {
+          <span class="badge text-bg-success">All Mandatory Constraints Satisfied</span>
+        }
+        @case ('FAILED') {
+          <span class="badge text-bg-danger">Mandatory Constraints Not Satisfied</span>
+        }
+        @default {
+          <span class="badge text-bg-secondary">Not Evaluated</span>
+        }
+      }
+    </div>
+    <p class="small text-muted mb-3">
+      Validation results reported by the scheduling engine for this preview.
+    </p>
+
+    <!-- =====================================
+         9. INDIVIDUAL CONSTRAINT RESULTS
+    ====================================== -->
+    <div class="row g-3">
+      @for (item of constraintResults; track item.label) {
+        <div class="col-12 col-lg-6">
+          <div class="constraint-result border rounded-3 p-3 h-100 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <span class="fw-medium">{{ item.label }}</span>
+            @switch (item.status) {
+              @case ('PASSED') {
+                <span class="constraint-status text-success fw-semibold">
+                  <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i> Passed
+                </span>
+              }
+              @case ('FAILED') {
+                <span class="constraint-status text-danger fw-semibold">
+                  <i class="bi bi-x-circle-fill me-1" aria-hidden="true"></i> Failed
+                </span>
+              }
+              @case ('NOT_APPLICABLE') {
+                <span class="constraint-status text-secondary">
+                  <i class="bi bi-dash-circle me-1" aria-hidden="true"></i> Not Applicable
+                </span>
+              }
+              @default {
+                <span class="constraint-status text-secondary">
+                  <i class="bi bi-dash-circle me-1" aria-hidden="true"></i> Not Evaluated
+                </span>
+              }
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (!validationPerformed) {
+      <div class="alert alert-secondary mt-3 mb-0" role="status">
+        <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
+        Constraint validation has not been performed for this preview.
+      </div>
+    }
+  </section>
+}

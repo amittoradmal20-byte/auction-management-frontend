@@ -1359,6 +1359,28 @@
 
       ====================================== -->
 
+      @if (previewErrorMessage) {
+        <div class="alert alert-danger" role="alert">{{ previewErrorMessage }}</div>
+      }
+      @if (previewResponse; as preview) {
+        <div class="schedule-preview-status alert" role="status"
+             [class.alert-success]="preview.readyToCreate"
+             [class.alert-warning]="!preview.readyToCreate">
+          <strong>{{ preview.previewStatus }}</strong>
+          <div>{{ preview.message }}</div>
+          <div>{{ preview.totalAllocatedMatches }} / {{ preview.totalMatches }} matches allocated</div>
+          <div>{{ preview.recommendations.length }} recommendations available</div>
+          @for (error of preview.errors; track $index) {
+            <div>{{ error }}</div>
+          }
+        </div>
+
+        <!-- SMART SCHEDULE PREVIEW ANALYSIS -->
+        <app-match-schedule-preview
+          [previewResponse]="preview">
+        </app-match-schedule-preview>
+      }
+
       <div class="d-flex justify-content-end gap-2 mt-4">
 
         <a
@@ -1371,17 +1393,27 @@
 
         </a>
 
+        @if (previewLoading || (canPreviewSchedule && !canCreateSchedule && !saving)) {
+        <button type="button" class="btn btn-outline-primary"
+                (click)="previewSchedule()"
+                [disabled]="previewLoading || saving || loadingTournaments || loadingTournamentTeams">
+          @if (previewLoading) {
+            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+            Generating Preview...
+          } @else {
+            <i class="bi bi-eye me-2"></i>Preview Schedule
+          }
+        </button>
+        }
+
+        @if (canCreateSchedule || saving) {
         <button
 
             type="submit"
 
             class="btn btn-primary"
 
-            [disabled]="saving || loadingTournaments ||
-
-               (isPartialRoundRobin && (loadingTournamentTeams || !tournamentTeamsLoaded ||
-
-                !validSkipOptions.includes(opponentsToSkip))) || !!playoffConfigurationError">
+            [disabled]="saving || !canCreateSchedule">
 
             @if (saving) {
 
@@ -1406,6 +1438,7 @@
             }
 
             </button>
+        }
 
       </div>
 

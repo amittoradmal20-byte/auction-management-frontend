@@ -28,6 +28,8 @@ import {
 
 import { RouterLink } from '@angular/router';
 
+import { MatchSchedulePreview } from '../match-schedule-preview/match-schedule-preview';
+
 import { TournamentService } from '../../../core/services/tournament';
 
 import { Tournament } from '../../../core/models/tournament/tournament.model';
@@ -39,6 +41,8 @@ import {
   PlayoffFormat,
   MatchStage
 } from '../../../core/models/match-schedule/match-schedule.model';
+
+import { MatchSchedulePreviewResponse } from '../../../core/models/match-schedule/match-schedule-preview.model';
 
 import { MatchScheduleCreateRequest } from '../../../core/models/match-schedule/match-schedule-create-request.model';
 
@@ -128,7 +132,8 @@ export const leagueConfigurationValidator: ValidatorFn = (
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    RouterLink
+    RouterLink,
+    MatchSchedulePreview
   ],
   templateUrl: './match-schedule-create.html',
   styleUrl: './match-schedule-create.scss'
@@ -180,6 +185,12 @@ export class MatchScheduleCreate implements OnInit {
 private readonly router = inject(Router);
 
 saving = false;
+
+  previewLoading = false;
+  previewResponse: MatchSchedulePreviewResponse | null = null;
+  previewErrorMessage = '';
+  private previewRevision = 0;
+  private verifiedRequestKey: string | null = null;
 
 
   // =====================================
@@ -351,6 +362,10 @@ saving = false;
   // =====================================
 
   ngOnInit(): void {
+
+    this.scheduleForm.valueChanges.pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => this.invalidatePreview());
 
     this.loadTournaments();
     this.f.tournamentId.valueChanges.pipe(
@@ -576,6 +591,7 @@ saving = false;
   // =====================================
 
   onSchedulingTypeChange(): void {
+    this.invalidatePreview();
 
     this.allowedDaysOfWeek = [];
 
@@ -625,6 +641,7 @@ saving = false;
     day: DayOfWeek,
     checked: boolean
   ): void {
+    this.invalidatePreview();
 
     this.schedulingErrorMessage = '';
     this.validationSuccessMessage = '';
@@ -657,6 +674,7 @@ saving = false;
   // =====================================
 
   addSelectedDate(): void {
+    this.invalidatePreview();
 
     this.schedulingErrorMessage = '';
     this.validationSuccessMessage = '';
@@ -738,6 +756,7 @@ saving = false;
   // =====================================
 
   removeSelectedDate(date: string): void {
+    this.invalidatePreview();
 
     this.selectedDates =
       this.selectedDates.filter(
@@ -755,6 +774,7 @@ saving = false;
   // =====================================
 
   addExcludedDate(): void {
+    this.invalidatePreview();
 
     this.schedulingErrorMessage = '';
     this.validationSuccessMessage = '';
@@ -812,6 +832,7 @@ saving = false;
   // =====================================
 
   removeExcludedDate(date: string): void {
+    this.invalidatePreview();
 
     this.excludedDates =
       this.excludedDates.filter(
@@ -846,9 +867,9 @@ saving = false;
   // 16. PLAYING DATE VALIDATION
   // =====================================
 
-  validateSchedulingConfiguration(): boolean {
+  validateSchedulingConfiguration(showErrors = true): boolean {
 
-    this.schedulingErrorMessage = '';
+    if (showErrors) this.schedulingErrorMessage = '';
 
     const type = this.schedulingType;
 
@@ -856,7 +877,7 @@ saving = false;
 
       if (this.allowedDaysOfWeek.length === 0) {
 
-        this.schedulingErrorMessage =
+        if (showErrors) this.schedulingErrorMessage =
           'Please select at least one playing weekday.';
 
         return false;
@@ -876,7 +897,7 @@ saving = false;
 
       if (invalidDays) {
 
-        this.schedulingErrorMessage =
+        if (showErrors) this.schedulingErrorMessage =
           'Weekend scheduling only allows Saturday and Sunday.';
 
         return false;
@@ -890,7 +911,7 @@ saving = false;
       this.selectedDates.length !== 2
     ) {
 
-      this.schedulingErrorMessage =
+      if (showErrors) this.schedulingErrorMessage =
         'Please select exactly 2 playing dates.';
 
       return false;
@@ -902,7 +923,7 @@ saving = false;
       this.selectedDates.length !== 3
     ) {
 
-      this.schedulingErrorMessage =
+      if (showErrors) this.schedulingErrorMessage =
         'Please select exactly 3 playing dates.';
 
       return false;
@@ -914,7 +935,7 @@ saving = false;
       this.selectedDates.length === 0
     ) {
 
-      this.schedulingErrorMessage =
+      if (showErrors) this.schedulingErrorMessage =
         'Please select at least one playing date.';
 
       return false;
@@ -932,7 +953,7 @@ saving = false;
       )
     ) {
 
-      this.schedulingErrorMessage =
+      if (showErrors) this.schedulingErrorMessage =
         'All selected and excluded dates must be within the schedule date range.';
 
       return false;
@@ -945,7 +966,7 @@ saving = false;
       )
     ) {
 
-      this.schedulingErrorMessage =
+      if (showErrors) this.schedulingErrorMessage =
         'A playing date cannot also be excluded.';
 
       return false;
@@ -1015,7 +1036,7 @@ saving = false;
 
     if (availableDates === 0) {
 
-      this.schedulingErrorMessage =
+      if (showErrors) this.schedulingErrorMessage =
         'No available playing dates remain after applying scheduling rules and exclusions.';
 
       return false;
@@ -1111,47 +1132,7 @@ createSchedule(): void {
     return;
   }
 
-  this.errorMessage = '';
-  this.schedulingErrorMessage = '';
-  this.validationSuccessMessage = '';
-
-  // =====================================
-  // 1. VALIDATE REACTIVE FORM
-  // =====================================
-
-  if (this.isPartialRoundRobin) {
-    if (this.loadingTournamentTeams || !this.tournamentTeamsLoaded) {
-      this.errorMessage = this.tournamentTeamsError || 'Select a tournament and wait for its teams to load.';
-      return;
-    }
-    if (!this.validSkipOptions.includes(this.opponentsToSkip)) {
-      this.errorMessage = 'No valid opponent skip selection for the active tournament teams.';
-      return;
-    }
-  }
-
-  if (this.playoffConfigurationError) {
-    this.errorMessage = this.playoffConfigurationError;
-    return;
-  }
-
-  this.onPlayoffFormatChange();
-
-  if (this.scheduleForm.invalid) {
-
-    this.scheduleForm.markAllAsTouched();
-
-    this.errorMessage =
-      'Please correct the highlighted form fields.';
-
-    return;
-  }
-
-  // =====================================
-  // 2. VALIDATE SCHEDULING CONFIGURATION
-  // =====================================
-
-  if (!this.validateSchedulingConfiguration()) {
+  if (!this.canCreateSchedule || !this.validateRequest()) {
     return;
   }
 
@@ -1240,5 +1221,139 @@ createSchedule(): void {
 
 }
 
+
+  // =====================================
+  // 19. SHARED REQUEST VALIDATION
+  // =====================================
+
+  private validateRequest(): boolean {
+  this.errorMessage = '';
+  this.schedulingErrorMessage = '';
+  this.validationSuccessMessage = '';
+
+  // =====================================
+  // 1. VALIDATE REACTIVE FORM
+  // =====================================
+
+  if (this.isPartialRoundRobin) {
+    if (this.loadingTournamentTeams || !this.tournamentTeamsLoaded) {
+      this.errorMessage = this.tournamentTeamsError || 'Select a tournament and wait for its teams to load.';
+      return false;
+    }
+    if (!this.validSkipOptions.includes(this.opponentsToSkip)) {
+      this.errorMessage = 'No valid opponent skip selection for the active tournament teams.';
+      return false;
+    }
+  }
+
+  if (this.playoffConfigurationError) {
+    this.errorMessage = this.playoffConfigurationError;
+    return false;
+  }
+
+  this.onPlayoffFormatChange();
+
+  if (this.scheduleForm.invalid) {
+
+    this.scheduleForm.markAllAsTouched();
+
+    this.errorMessage =
+      'Please correct the highlighted form fields.';
+
+    return false;
+  }
+
+  // =====================================
+  // 2. VALIDATE SCHEDULING CONFIGURATION
+  // =====================================
+
+  if (!this.validateSchedulingConfiguration()) {
+    return false;
+  }
+
+    return true;
+  }
+
+  // =====================================
+  // 20. INVALIDATE STALE PREVIEW
+  // =====================================
+
+  private invalidatePreview(): void {
+    this.previewRevision++;
+    this.verifiedRequestKey = null;
+    this.previewResponse = null;
+    this.previewErrorMessage = '';
+  }
+
+  // =====================================
+  // 21. SMART SCHEDULE PREVIEW
+  // =====================================
+
+  previewSchedule(): void {
+    if (this.previewLoading || this.saving || !this.canPreviewSchedule || this.canCreateSchedule) return;
+
+    this.invalidatePreview();
+    if (!this.validateRequest()) return;
+    if (!this.tournamentTeamsLoaded || this.loadingTournamentTeams || this.activeTeamCount < 2) {
+      this.previewErrorMessage = this.tournamentTeamsError || 'Select a tournament with at least two active teams.';
+      return;
+    }
+
+    const request = this.buildCreateRequest();
+    if (request.randomSeed !== null && !Number.isSafeInteger(request.randomSeed)) {
+      this.previewErrorMessage = 'Enter a safe integer random seed.';
+      return;
+    }
+    // Keep generated seeds within JavaScript's exact integer range.
+    if (request.randomSeed === null) {
+      request.randomSeed = Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
+      this.f.randomSeed.setValue(request.randomSeed);
+    }
+    const requestKey = JSON.stringify(request);
+    const revision = this.previewRevision;
+    this.previewLoading = true;
+
+    this.matchScheduleService.previewSchedule(request).pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: response => {
+        this.previewLoading = false;
+        if (revision !== this.previewRevision) return;
+        this.previewResponse = response;
+        this.verifiedRequestKey = requestKey;
+      },
+      error: (error: HttpErrorResponse) => {
+        this.previewLoading = false;
+        if (revision !== this.previewRevision) return;
+        this.previewErrorMessage = error.error?.message || 'Unable to preview match schedule. Please try again.';
+      }
+    });
+  }
+
+  // =====================================
+  // 22. MANDATORY PREVIEW ACTION CONTROL
+  // =====================================
+
+  get canPreviewSchedule(): boolean {
+    const seed = this.f.randomSeed.value;
+    return this.scheduleForm.valid &&
+      !this.loadingTournaments && !this.loadingTournamentTeams &&
+      this.tournamentTeamsLoaded && this.activeTeamCount >= 2 &&
+      (!this.isPartialRoundRobin || this.validSkipOptions.includes(this.opponentsToSkip)) &&
+      !this.playoffConfigurationError &&
+      (seed === null || Number.isSafeInteger(seed)) &&
+      this.validateSchedulingConfiguration(false);
+  }
+
+  get canCreateSchedule(): boolean {
+    const preview = this.previewResponse;
+    return this.canPreviewSchedule && !this.previewLoading &&
+      !!preview && preview.previewSuccessful && preview.readyToCreate &&
+      preview.configurationValid && preview.simulationPerformed &&
+      !!preview.analysis?.validationPerformed &&
+      preview.analysis.allMandatoryConstraintsSatisfied &&
+      preview.totalAllocatedMatches === preview.totalMatches &&
+      this.verifiedRequestKey === JSON.stringify(this.buildCreateRequest());
+  }
 
 }
