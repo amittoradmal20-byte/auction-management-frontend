@@ -256,3 +256,242 @@
 @media (prefers-reduced-motion: reduce) {
   .balance-ring-progress { transition: none !important; }
 }
+
+// =====================================
+// 14. DAY-WISE ANALYSIS CONTAINERS
+// =====================================
+.day-analysis, .day-details {
+  min-width: 0;
+  background: linear-gradient(145deg, #fff, #f8fafc);
+  border-color: var(--preview-border) !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .05);
+  color: #334155;
+
+  h5, h6 {
+    color: var(--preview-heading);
+    font-weight: 700;
+  }
+  h5 { font-size: 1.15rem; }
+  h5 > .bi { color: var(--preview-primary) !important; }
+}
+
+// =====================================
+// 15. DAILY SUMMARY CARDS
+// =====================================
+.day-stat-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #fff;
+  border-color: var(--preview-border) !important;
+  border-top: 3px solid var(--preview-primary) !important;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, .04);
+  overflow-wrap: anywhere;
+
+  > .small { line-height: 1.5; }
+  > .small:first-child { font-weight: 600; }
+  > .fw-bold {
+    color: var(--preview-primary) !important;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// =====================================
+// 16. DAILY MATCH DISTRIBUTION
+// =====================================
+.day-distribution {
+  background: #fff;
+  border-color: var(--preview-border) !important;
+}
+
+.day-distribution-row {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--preview-border);
+  font-variant-numeric: tabular-nums;
+
+  &:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+    margin-bottom: 0 !important;
+  }
+}
+
+.day-distribution-bar {
+  background: #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  .progress-bar { transition: width .25s ease; }
+}
+
+// =====================================
+// 17. DETAILED DAILY TABLE
+// =====================================
+.day-details .table-responsive {
+  max-width: 100%;
+  border: 1px solid var(--preview-border);
+  border-radius: 12px;
+  background: #fff;
+  &:focus-visible {
+    outline: 2px solid var(--preview-primary);
+    outline-offset: 3px;
+  }
+}
+
+.day-details-table {
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  th, td { padding: 12px 14px; }
+  thead th {
+    --bs-table-bg: #eef2ff;
+    --bs-table-color: #3730a3;
+    font-weight: 600;
+    border-bottom: 1px solid #c7d2fe;
+  }
+  tbody th { color: var(--preview-heading); }
+  tbody tr:last-child > * { border-bottom: 0; }
+  td > .small { margin-top: 4px; line-height: 1.5; }
+  .badge { font-weight: 600; padding: 6px 10px; }
+}
+
+// =====================================
+// 18. DAY-WISE RESPONSIVE ACCESSIBILITY
+// =====================================
+@media (max-width: 575.98px) {
+  .day-analysis h5, .day-details h5 { font-size: 1rem; }
+  .day-stat-card { padding: 12px !important; }
+  .day-stat-card > .small { font-size: .78rem; }
+  .day-distribution { padding: 12px !important; }
+  .day-details-table th, .day-details-table td { padding: 10px; }
+}
+
+@media (max-width: 360px) {
+  .day-analysis > .row > .col-6 { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-distribution-bar .progress-bar { transition: none; }
+}
+
+// =====================================
+// 19. TEAM ANALYSIS CONTAINERS
+// =====================================
+.team-analysis, .team-distribution, .team-rest-analysis, .team-constraint-analysis {
+  min-width: 0;
+  max-width: 100%;
+  > p { line-height: 1.6; }
+  > h5 { overflow-wrap: anywhere; }
+}
+
+// =====================================
+// 20. TEAM SUMMARY CARDS
+// =====================================
+.team-stat-card {
+  > .bi { width: fit-content; padding: 8px 10px; border-radius: 10px; background: #eef2ff; }
+  > .bi.text-success { background: #dcfce7; }
+  > .bi.text-warning { background: #fef3c7; color: #92400e !important; }
+  > .bi.text-secondary { background: #f1f5f9; }
+  > .small { flex: 1; font-weight: 600; }
+  > .fw-bold.text-success { color: #166534 !important; }
+  > .fw-bold.text-warning { color: #92400e !important; }
+  > .fw-bold.text-secondary { color: #475569 !important; }
+}
+
+// =====================================
+// 21. TEAM ANALYSIS TABLES
+// =====================================
+.team-distribution, .team-rest-analysis, .team-constraint-analysis {
+  .table-responsive {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--preview-border);
+    border-radius: 12px;
+    background: #fff;
+    &:focus-visible { outline: 2px solid var(--preview-primary); outline-offset: 3px; }
+  }
+}
+.team-distribution-table, .team-rest-table, .team-constraint-table {
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  th, td { padding: 12px 14px; border-color: #e2e8f0; }
+  thead th {
+    --bs-table-bg: #eef2ff;
+    --bs-table-color: #3730a3;
+    font-weight: 600;
+    vertical-align: middle;
+    min-width: 85px;
+  }
+  tbody th { color: var(--preview-heading); }
+  tbody th > .small { margin-top: 4px; }
+  tbody tr:last-child > * { border-bottom: 0; }
+}
+
+// =====================================
+// 22. DAILY TEAM WORKLOAD INDICATORS
+// =====================================
+.team-distribution-table {
+  .team-daily-cell {
+    min-width: 100px;
+    --bs-table-bg: #f8fafc;
+    .fw-semibold { color: #3730a3; }
+    .progress { background: #e0e7ff; border-radius: 999px; }
+    .progress-bar { background: var(--preview-primary); border-radius: 999px; transition: width .25s ease; }
+    .progress-bar.bg-danger { background: #dc2626 !important; }
+  }
+}
+
+// =====================================
+// 23. REST AND APPEARANCE SUMMARY
+// =====================================
+.team-rest-analysis > .row > div > .border {
+  background: #fff;
+  border-color: var(--preview-border) !important;
+  border-left: 3px solid var(--preview-primary) !important;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, .04);
+  > .small { font-weight: 600; margin-bottom: 6px; }
+  > .fw-bold { color: var(--preview-primary) !important; overflow-wrap: anywhere; }
+}
+
+// =====================================
+// 24. TEAM CONSTRAINT STATUS BADGES
+// =====================================
+.team-rest-table, .team-constraint-table {
+  .badge {
+    font-size: .75rem;
+    font-weight: 600;
+    padding: 7px 10px;
+    border-radius: 999px;
+    &.text-bg-success { background: #dcfce7 !important; color: #166534 !important; }
+    &.text-bg-danger { background: #fee2e2 !important; color: #991b1b !important; }
+    &.text-bg-secondary { background: #e2e8f0 !important; color: #334155 !important; }
+  }
+}
+
+// =====================================
+// 25. TEAM RESPONSIVE ACCESSIBILITY
+// =====================================
+@media (max-width: 575.98px) {
+  .team-stat-card > .fw-bold { font-size: 1.25rem !important; }
+  .team-distribution-table, .team-rest-table, .team-constraint-table {
+    th, td { padding: 10px; }
+  }
+  .team-rest-analysis > .row > div > .border { padding: 12px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .team-daily-cell .progress-bar { transition: none !important; }
+}
+
+
+// 26. COMPACT SMART RECOMMENDATIONS
+.compact-recommendations {
+  .compact-recommendation-card { min-width: 0; background: #fff; }
+  .compact-change { background: #f5f7fb; border-radius: 8px; padding: 8px 12px; }
+  .compact-chart-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) minmax(36px, auto); align-items: center; gap: 8px; font-size: .8rem; margin: 5px 0; }
+  .compact-chart-row strong { text-align: right; font-variant-numeric: tabular-nums; }
+  .compact-track { height: 10px; background: #e9ecef; border-radius: 5px; overflow: hidden; }
+  .compact-bar { height: 100%; border-radius: 5px; max-width: 100%; }
+  summary { cursor: pointer; }
+}
+// 27. COMPACT RESPONSIVE LAYOUT
+@media (max-width: 575.98px) {
+  .compact-recommendations .compact-chart-row { grid-template-columns: 66px minmax(0, 1fr) minmax(30px, auto); gap: 5px; }
+}
