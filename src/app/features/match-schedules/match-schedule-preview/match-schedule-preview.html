@@ -251,3 +251,483 @@
     }
   </section>
 }
+
+<!-- =====================================
+     10. DAY-WISE ANALYSIS SUMMARY
+====================================== -->
+@if (previewResponse) {
+  <section class="day-analysis border rounded-4 p-3 p-md-4 mb-4"
+           aria-labelledby="day-analysis-heading">
+    <h5 id="day-analysis-heading" class="fw-semibold mb-3">
+      <i class="bi bi-calendar-week me-2 text-primary" aria-hidden="true"></i>
+      Day-wise Schedule Analysis
+    </h5>
+    @if (analysis; as a) {
+      @if (hasDayAnalysis) {
+        <div class="row g-3 mb-4">
+          @for (stat of [
+            { label: 'Available Playing Days', value: a.capacity.availablePlayingDays },
+            { label: 'Utilized Playing Days', value: a.totalUtilizedPlayingDays },
+            { label: 'Unused Playing Days', value: a.unusedPlayingDays },
+            { label: 'Average Matches per Day', value: a.averageMatchesPerDay },
+            { label: 'Maximum Matches per Day', value: a.maximumMatchesPerDay },
+            { label: 'Minimum Matches per Day', value: a.minimumMatchesPerDay }
+          ]; track stat.label) {
+            <div class="col-6 col-lg-3">
+              <div class="day-stat-card border rounded-3 p-3 h-100">
+                <div class="small text-muted mb-2">{{ stat.label }}</div>
+                <div class="fs-4 fw-bold text-primary">{{ stat.value | number:'1.0-2' }}</div>
+              </div>
+            </div>
+          }
+          @for (stat of [
+            { label: 'Busiest Day', day: busiestDay },
+            { label: 'Least Busy Day', day: leastBusyDay }
+          ]; track stat.label) {
+            <div class="col-6 col-lg-3">
+              <div class="day-stat-card border rounded-3 p-3 h-100">
+                <div class="small text-muted mb-2">{{ stat.label }}</div>
+                @if (stat.day; as day) {
+                  <div class="fs-5 fw-bold text-primary">Day {{ day.dayNumber }}</div>
+                  <div class="small text-muted">{{ day.matchDate | date:'dd MMM yyyy' }} · {{ day.totalMatches }} matches</div>
+                } @else {
+                  <div class="text-secondary">Not available</div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- =====================================
+             11. DAILY MATCH DISTRIBUTION
+        ====================================== -->
+        <div class="day-distribution border rounded-3 p-3">
+          <h6 class="fw-semibold mb-3">Daily Match Distribution</h6>
+          <div class="d-flex flex-wrap gap-3 small mb-4">
+            <span><i class="bi bi-square-fill text-primary me-1" aria-hidden="true"></i> League</span>
+            <span><i class="bi bi-square-fill text-success me-1" aria-hidden="true"></i> Playoffs</span>
+            <span><i class="bi bi-square-fill text-secondary me-1" aria-hidden="true"></i> Unused slots</span>
+          </div>
+          @for (day of dayAnalysis; track day.dayNumber) {
+            <div class="day-distribution-row mb-3">
+              <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
+                <span class="fw-semibold">Day {{ day.dayNumber }} · {{ day.matchDate | date:'dd MMM yyyy' }}</span>
+                <span class="small text-muted">{{ day.allocatedSlots }} / {{ day.availableSlots }} slots · {{ day.capacityUtilizationPercentage | number:'1.0-2' }}%</span>
+              </div>
+              @if (day.availableSlots > 0) {
+                <div class="progress day-distribution-bar" style="height: 26px"
+                     role="img" [attr.aria-label]="'Day ' + day.dayNumber + ': ' + day.leagueMatches + ' league matches, ' + day.playoffMatches + ' playoff matches, ' + day.unusedSlots + ' unused slots'">
+                  <div class="progress-bar bg-primary" [style.width.%]="getDayMatchProgress(day.leagueMatches, day)"></div>
+                  <div class="progress-bar bg-success" [style.width.%]="getDayMatchProgress(day.playoffMatches, day)"></div>
+                  <div class="progress-bar bg-secondary" [style.width.%]="getDayMatchProgress(day.unusedSlots, day)"></div>
+                </div>
+              } @else {
+                <div class="small text-secondary">No available slots</div>
+              }
+              <div class="d-flex flex-wrap gap-3 small text-muted mt-2">
+                <span>League: {{ day.leagueMatches }}</span>
+                <span>Playoffs: {{ day.playoffMatches }}</span>
+                <span>Unused: {{ day.unusedSlots }}</span>
+              </div>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="alert alert-secondary mb-0" role="status">
+          <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
+          Day-wise match distribution is not available for this preview.
+        </div>
+      }
+    } @else {
+      <p class="text-muted mb-0">Day-wise analysis is not available.</p>
+    }
+  </section>
+}
+
+<!-- =====================================
+     12. DETAILED DAY-WISE ANALYSIS
+====================================== -->
+@if (hasDayAnalysis) {
+  <section class="day-details border rounded-4 p-3 p-md-4 mb-4"
+           aria-labelledby="day-details-heading">
+    <h5 id="day-details-heading" class="fw-semibold mb-3">
+      <i class="bi bi-table me-2 text-primary" aria-hidden="true"></i>
+      Detailed Day-wise Analysis
+    </h5>
+    <p class="small text-muted">Match times and ground usage for each eligible playing day. Scroll horizontally to view all columns.</p>
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Daily scheduling details">
+      <table class="table table-hover align-middle mb-0 day-details-table">
+        <thead class="table-light text-nowrap">
+          <tr>
+            <th scope="col">Day</th>
+            <th scope="col">Date</th>
+            <th scope="col">League</th>
+            <th scope="col">Playoffs</th>
+            <th scope="col">Total Matches</th>
+            <th scope="col">Available Slots</th>
+            <th scope="col">Unused Slots</th>
+            <th scope="col">Utilization</th>
+            <th scope="col">First Match</th>
+            <th scope="col">Last Match End</th>
+            <th scope="col">League Teams</th>
+            <th scope="col">Grounds</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (day of dayAnalysis; track day.dayNumber) {
+            <tr>
+              <th scope="row" class="text-nowrap">Day {{ day.dayNumber }}</th>
+              <td class="text-nowrap">
+                {{ day.matchDate | date:'dd MMM yyyy' }}
+                <div class="small text-muted">{{ day.matchDate | date:'EEEE' }}</div>
+              </td>
+              <td>{{ day.leagueMatches }}</td>
+              <td>{{ day.playoffMatches }}</td>
+              <td class="fw-semibold">{{ day.totalMatches }}</td>
+              <td>{{ day.availableSlots }}</td>
+              <td>{{ day.unusedSlots }}</td>
+              <td class="text-nowrap">{{ day.capacityUtilizationPercentage | number:'1.0-2' }}%</td>
+              <td class="text-nowrap">{{ day.firstMatchStartTime ? day.firstMatchStartTime.slice(0, 5) : '—' }}</td>
+              <td class="text-nowrap">{{ day.lastMatchEndTime ? day.lastMatchEndTime.slice(0, 5) : '—' }}</td>
+              <td class="text-nowrap">
+                {{ day.participatingLeagueTeams }} participating
+                <div class="small text-muted">{{ day.nonParticipatingLeagueTeams }} not participating</div>
+              </td>
+              <td class="text-nowrap">
+                {{ day.utilizedGrounds }} / {{ day.availableGrounds }}
+                @for (ground of getGroundMatchCounts(day); track ground.groundNumber) {
+                  <div class="small text-muted">Ground {{ ground.groundNumber }}: {{ ground.matchCount }}</div>
+                }
+              </td>
+              <td class="text-nowrap">
+                @if (!day.hasScheduledMatches) {
+                  <span class="badge text-bg-secondary">Unused</span>
+                } @else if (day.fullyUtilized) {
+                  <span class="badge text-bg-success">Fully Utilized</span>
+                } @else {
+                  <span class="badge text-bg-primary">Partially Utilized</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="small text-muted mt-3 mb-0">Team participation counts refer to league matches only. Times are displayed in 24-hour format.</p>
+  </section>
+}
+
+<!-- =====================================
+     13. TEAM-WISE ANALYSIS SUMMARY
+====================================== -->
+@if (previewResponse; as preview) {
+  <section class="team-analysis day-analysis border rounded-4 p-3 p-md-4 mb-4"
+           aria-labelledby="team-analysis-heading">
+    <h5 id="team-analysis-heading" class="fw-semibold mb-3">
+      <i class="bi bi-people me-2 text-primary" aria-hidden="true"></i>
+      Team-wise Schedule Analysis
+    </h5>
+    <p class="small text-muted mb-3">Analyze individual team workloads and league match distribution.</p>
+    @if (analysis; as a) {
+      @if (hasTeamAnalysis) {
+        <div class="row g-3">
+          @for (stat of [
+            { label: 'Total Teams', value: preview.totalTeams, icon: 'bi-people', color: 'text-primary', format: '1.0-0' },
+            { label: 'Teams Playing All Days', value: a.teamsPlayingOnAllAvailableDays, icon: 'bi-calendar-check', color: 'text-success', format: '1.0-0' },
+            { label: 'Teams With Days Without Matches', value: a.teamsWithDaysWithoutMatches, icon: 'bi-calendar-x', color: 'text-secondary', format: '1.0-0' },
+            { label: 'League Matches per Team', value: capacity?.leagueMatchesPerTeam, icon: 'bi-trophy', color: 'text-primary', format: '1.0-0' },
+            { label: 'Maximum Daily Match Difference', value: a.maximumTeamDailyMatchDifference, icon: 'bi-bar-chart', color: 'text-warning', format: '1.0-0' },
+            { label: 'Average Daily Match Difference', value: a.averageTeamDailyMatchDifference, icon: 'bi-graph-up', color: 'text-primary', format: '1.2-2' }
+          ]; track stat.label) {
+            <div class="col-6 col-lg-4">
+              <div class="team-stat-card day-stat-card border rounded-3 p-3 h-100">
+                <i class="bi fs-5 mb-2 d-inline-block" [ngClass]="[stat.icon, stat.color]" aria-hidden="true"></i>
+                <div class="small text-muted mb-2">{{ stat.label }}</div>
+                <div class="fs-4 fw-bold" [ngClass]="stat.color">
+                  {{ stat.value == null ? '—' : (stat.value | number:stat.format) }}
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+        <p class="small text-muted mt-3 mb-0">Team statistics refer to league matches only, across eligible playing days.</p>
+      } @else {
+        <div class="alert alert-secondary mb-0" role="status">
+          <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
+          Team-wise match distribution is not available for this preview.
+        </div>
+      }
+    } @else {
+      <p class="text-muted mb-0">Team-wise analysis is not available.</p>
+    }
+  </section>
+}
+
+<!-- =====================================
+     14. TEAM-WISE DAILY MATCH DISTRIBUTION
+====================================== -->
+@if (hasTeamAnalysis && teamPlayingDates.length > 0) {
+  <section class="team-distribution day-analysis border rounded-4 p-3 p-md-4 mb-4"
+           aria-labelledby="team-distribution-heading">
+    <h5 id="team-distribution-heading" class="fw-semibold mb-3">
+      <i class="bi bi-calendar3 me-2 text-primary" aria-hidden="true"></i>
+      Team-wise Daily Match Distribution
+    </h5>
+    <p class="small text-muted">League matches per team across eligible playing dates.</p>
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Team daily match distribution table">
+      <table class="table table-bordered table-hover align-middle text-center mb-0 team-distribution-table">
+        <thead class="table-light">
+          <tr>
+            <th scope="col" class="text-start text-nowrap">Team</th>
+            @for (date of teamPlayingDates; track date; let i = $index) {
+              <th scope="col" class="text-nowrap">Day {{ i + 1 }}<div class="small fw-normal">{{ date | date:'dd MMM yyyy' }}</div></th>
+            }
+            <th scope="col">Allocated / Required</th>
+            <th scope="col">Remaining</th>
+            <th scope="col">Min</th>
+            <th scope="col">Max</th>
+            <th scope="col">Average</th>
+            <th scope="col">Difference</th>
+            <th scope="col">Days Without Matches</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (team of teamAnalysis; track team.tournamentTeamId) {
+            <tr>
+              <th scope="row" class="text-start text-nowrap">
+                {{ team.teamName }}
+                <div class="small text-muted fw-normal">{{ team.teamShortName }} · Draw {{ team.randomNumber }}</div>
+              </th>
+              @for (date of teamPlayingDates; track date) {
+                <td class="team-daily-cell">
+                  @if (getTeamDailyMatchCount(team, date); as count) {
+                    <div class="fw-semibold" [class.text-danger]="count > team.configuredMaxMatchesPerTeamPerDay">{{ count }}</div>
+                    <div class="progress mt-1" style="height: 6px" role="progressbar"
+                         [attr.aria-label]="team.teamName + ' daily workload on ' + date"
+                         [attr.aria-valuenow]="getTeamDailyMatchProgress(team, date)"
+                         aria-valuemin="0" aria-valuemax="100">
+                      <div class="progress-bar" [class.bg-danger]="count > team.configuredMaxMatchesPerTeamPerDay"
+                           [style.width.%]="getTeamDailyMatchProgress(team, date)"></div>
+                    </div>
+                  } @else {
+                    <span class="text-muted">{{ getTeamDailyMatchCount(team, date) ?? '—' }}</span>
+                  }
+                </td>
+              }
+              <td class="text-nowrap fw-semibold" [class.text-success]="team.allLeagueMatchesAllocated">
+                {{ team.allocatedLeagueMatches }} / {{ team.requiredLeagueMatches }}
+              </td>
+              <td>{{ team.remainingLeagueMatches }}</td>
+              <td>{{ team.minimumMatchesPerDay }}</td>
+              <td>{{ team.maximumMatchesPerDay }}</td>
+              <td>{{ team.averageMatchesPerDay | number:'1.0-2' }}</td>
+              <td>{{ team.dailyMatchDifference }}</td>
+              <td>{{ team.daysWithoutMatches }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="small text-muted mt-3 mb-0">Bars indicate workload relative to the configured daily league match limit. Red indicates a limit exceeded. Zero means no league matches; — means data unavailable. Playoff matches are excluded.</p>
+  </section>
+}
+
+<!-- =====================================
+     15. TEAM REST AND APPEARANCE GAP ANALYSIS
+====================================== -->
+@if (hasTeamAnalysis) {
+  <section class="team-rest-analysis day-analysis border rounded-4 p-3 p-md-4 mb-4"
+           aria-labelledby="team-rest-heading">
+    <h5 id="team-rest-heading" class="fw-semibold mb-3">
+      <i class="bi bi-clock me-2 text-primary" aria-hidden="true"></i>
+      Team Rest &amp; Appearance Gap Analysis
+    </h5>
+    <p class="small text-muted">League matches only. Rest durations include overnight intervals.</p>
+    <div class="row g-3 mb-3">
+      <div class="col-sm-6">
+        <div class="border rounded-3 p-3 h-100">
+          <div class="small text-muted">Required Minimum Rest</div>
+          <div class="fs-4 fw-bold text-primary">{{ formatRestMinutes(previewResponse?.configuration?.minimumRestMinutes) }}</div>
+        </div>
+      </div>
+      <div class="col-sm-6">
+        <div class="border rounded-3 p-3 h-100">
+          <div class="small text-muted">Required Appearance Gap (matches)</div>
+          <div class="fs-4 fw-bold text-primary">{{ previewResponse?.configuration?.minimumMatchesBetweenAppearances ?? '—' }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Team rest and appearance gap table">
+      <table class="table table-bordered table-hover align-middle text-center mb-0 team-rest-table">
+        <thead class="table-light">
+          <tr>
+            <th scope="col" class="text-start">Team</th>
+            <th scope="col">Required Rest</th>
+            <th scope="col">Min. Rest</th>
+            <th scope="col">Max. Rest</th>
+            <th scope="col">Avg. Rest</th>
+            <th scope="col">Required Gap</th>
+            <th scope="col">Actual Min. Gap</th>
+            <th scope="col">Rest Status</th>
+            <th scope="col">Gap Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (team of teamAnalysis; track team.tournamentTeamId) {
+            <tr>
+              <th scope="row" class="text-start text-nowrap">{{ team.teamName }}<div class="small text-muted fw-normal">{{ team.teamShortName }}</div></th>
+              <td class="text-nowrap">{{ formatRestMinutes(team.requiredMinimumRestMinutes) }}</td>
+              <td class="text-nowrap">{{ formatRestMinutes(team.actualMinimumRestMinutes) }}</td>
+              <td class="text-nowrap">{{ formatRestMinutes(team.actualMaximumRestMinutes) }}</td>
+              <td class="text-nowrap">{{ formatRestMinutes(team.averageRestMinutes) }}</td>
+              <td>{{ team.requiredMinimumMatchesBetweenAppearances }}</td>
+              <td>{{ team.actualMinimumMatchesBetweenAppearances ?? '—' }}</td>
+              @for (result of getTeamConstraintResults(team).slice(2); track result.label) {
+                <td class="text-nowrap">
+                  @switch (result.status) {
+                    @case ('PASSED') { <span class="badge text-bg-success">Passed</span> }
+                    @case ('FAILED') { <span class="badge text-bg-danger">Failed</span> }
+                    @case ('NOT_APPLICABLE') { <span class="badge text-bg-secondary">Not Applicable</span> }
+                    @default { <span class="badge text-bg-secondary">Not Evaluated</span> }
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="small text-muted mt-3 mb-0">A gap is the number of intervening matches between team appearances. — indicates unavailable measurements. Rest and gap checks are not applicable to teams with fewer than two allocated league matches when validation has been performed.</p>
+  </section>
+}
+
+
+<!-- =====================================
+     16. TEAM-SPECIFIC CONSTRAINT VALIDATION
+====================================== -->
+@if (hasTeamAnalysis) {
+  <section class="team-constraint-analysis day-analysis border rounded-4 p-3 p-md-4 mb-4"
+           aria-labelledby="team-constraint-heading">
+    <h5 id="team-constraint-heading" class="fw-semibold mb-3">
+      <i class="bi bi-shield-check me-2 text-primary" aria-hidden="true"></i>
+      Team-specific Constraint Validation
+    </h5>
+    <p class="small text-muted">Individual league match allocation, daily workload, rest and appearance gap checks.</p>
+    @if (!validationPerformed) {
+      <div class="alert alert-secondary" role="status">Team constraints have not been evaluated.</div>
+    }
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Team constraint validation table">
+      <table class="table table-bordered table-hover align-middle text-center mb-0 team-constraint-table">
+        <thead class="table-light">
+          <tr>
+            <th scope="col" class="text-start">Team</th>
+            <th scope="col">League Allocation</th>
+            <th scope="col">Daily Limit</th>
+            <th scope="col">Minimum Rest</th>
+            <th scope="col">Appearance Gap</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (team of teamAnalysis; track team.tournamentTeamId) {
+            <tr>
+              <th scope="row" class="text-start text-nowrap">
+                {{ team.teamName }}
+                <div class="small text-muted fw-normal">{{ team.teamShortName }}</div>
+              </th>
+              @for (result of getTeamConstraintResults(team); track result.label) {
+                <td class="text-nowrap">
+                  @switch (result.status) {
+                    @case ('PASSED') {
+                      <span class="badge text-bg-success"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Passed</span>
+                    }
+                    @case ('FAILED') {
+                      <span class="badge text-bg-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Failed</span>
+                    }
+                    @case ('NOT_APPLICABLE') {
+                      <span class="badge text-bg-secondary">Not Applicable</span>
+                    }
+                    @default {
+                      <span class="badge text-bg-secondary">Not Evaluated</span>
+                    }
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="small text-muted mt-3 mb-0">{{ teamAnalysis.length }} teams · Four checks per team. Not Applicable and Not Evaluated are not counted as passed checks. These checks cover league matches only; overall schedule validation is shown separately above.</p>
+  </section>
+}
+
+
+<!-- =====================================
+     17. COMPACT SMART RECOMMENDATIONS
+====================================== -->
+@if (previewResponse) {
+  <section class="compact-recommendations border rounded-4 p-3 mb-4" aria-labelledby="compact-recommendations-heading">
+    <h5 id="compact-recommendations-heading" class="fw-semibold mb-3">
+      <i class="bi bi-lightbulb text-warning me-2" aria-hidden="true"></i>Smart Recommendations
+    </h5>
+    @if (hasRecommendations) {
+      <div class="row g-2">
+        @for (recommendation of recommendations; track $index) {
+          <div class="col-12 col-xl-6">
+            <article class="compact-recommendation-card border rounded-3 p-3 h-100">
+              <div class="d-flex align-items-start justify-content-between gap-2 mb-2 flex-wrap">
+                <h6 class="fw-semibold mb-0"><i class="bi me-2" [ngClass]="getRecommendationIcon(recommendation.category)" aria-hidden="true"></i>{{ recommendation.title }}</h6>
+                <span class="badge" [ngClass]="canApplyRecommendation(recommendation) ? 'text-bg-success' : 'text-bg-secondary'">
+                  {{ canApplyRecommendation(recommendation) ? 'Verified' : getRecommendationSimulationStatus(recommendation) === 'Failed' ? 'Simulation failed' : 'Not eligible' }}
+                </span>
+              </div>
+              <!-- 18. EXACT CONFIGURATION CHANGES -->
+              @for (change of getRecommendationConfigurationChanges(recommendation); track change.key) {
+                <div class="compact-change mb-2">
+                  <div class="small text-muted">{{ change.label }}</div>
+                  <div class="d-flex align-items-center flex-wrap gap-2 fw-semibold">
+                    <span class="text-break">{{ formatRecommendationValue(change.currentValue) }}</span>
+                    <i class="bi bi-arrow-right text-muted" aria-label="change to"></i>
+                    <span class="text-break" [ngClass]="canApplyRecommendation(recommendation) ? 'text-success' : 'text-body'">{{ formatRecommendationValue(change.recommendedValue) }}</span>
+                  </div>
+                </div>
+              } @empty {
+                <p class="small text-muted mb-2">No automatic configuration change available. Manual review required.</p>
+              }
+              <!-- 19. COMPACT COMPARISON CHART -->
+              @if (recommendation.currentCapacity; as current) {
+                @if (recommendation.recommendedCapacity; as suggested) {
+                  @let scale = current.totalAvailableSlots > suggested.totalAvailableSlots ? current.totalAvailableSlots : suggested.totalAvailableSlots;
+                  <div class="small fw-medium mb-1">Available match slots{{ canApplyRecommendation(recommendation) ? '' : ' (estimated)' }}</div>
+                  <div class="compact-chart-row"><span>Current</span><div class="compact-track"><div class="compact-bar bg-secondary" [style.width.%]="scale > 0 ? current.totalAvailableSlots / scale * 100 : 0"></div></div><strong>{{ current.totalAvailableSlots }}</strong></div>
+                  <div class="compact-chart-row"><span>Suggested</span><div class="compact-track"><div class="compact-bar" [ngClass]="canApplyRecommendation(recommendation) ? 'bg-success' : 'bg-warning'" [style.width.%]="scale > 0 ? suggested.totalAvailableSlots / scale * 100 : 0"></div></div><strong>{{ suggested.totalAvailableSlots }}</strong></div>
+                  @if (canApplyRecommendation(recommendation) && current.additionalSlotsRequired > 0 && suggested.additionalSlotsRequired === 0) {
+                    <div class="small text-success mt-1">Capacity shortage resolved</div>
+                  }
+                }
+              }
+              @if (isRecommendationVerified(recommendation) && recommendation.recommendedBalanceScore != null) {
+                <div class="small fw-medium mt-2">Overall balance score / 100</div>
+                @if (recommendation.currentBalanceScore != null) {
+                  <div class="compact-chart-row"><span>Current</span><div class="compact-track"><div class="compact-bar bg-secondary" [style.width.%]="recommendation.currentBalanceScore"></div></div><strong>{{ recommendation.currentBalanceScore | number:'1.0-2' }}</strong></div>
+                }
+                <div class="compact-chart-row"><span>Suggested</span><div class="compact-track"><div class="compact-bar bg-success" [style.width.%]="recommendation.recommendedBalanceScore"></div></div><strong>{{ recommendation.recommendedBalanceScore | number:'1.0-2' }}</strong></div>
+              }
+              <!-- 20. COMPACT STATUS AND OPTIONAL CONSIDERATIONS -->
+              @if (!canApplyRecommendation(recommendation)) {
+                <p class="small text-muted mt-2 mb-0">Not eligible to apply. {{ getRecommendationSimulationStatus(recommendation) === 'Failed' ? 'Alternative schedule failed validation.' : 'No verified improvement available.' }}</p>
+              }
+              @if (recommendation.warnings?.length) {
+                <details class="small mt-2"><summary class="text-muted">Considerations</summary><ul class="mb-0 ps-3 mt-1">@for (warning of recommendation.warnings; track $index) {<li>{{ warning }}</li>}</ul></details>
+              }
+            </article>
+          </div>
+        }
+      </div>
+      <p class="small text-muted mt-2 mb-0">Suggestions only. No configuration changes have been applied.</p>
+    } @else {
+      <p class="small text-muted mb-0">No recommendations for this preview.</p>
+    }
+  </section>
+}
