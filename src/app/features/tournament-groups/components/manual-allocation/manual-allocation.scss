@@ -1,0 +1,191 @@
+// =====================================
+// 1. CONTAINER AND HEADER
+// =====================================
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.manual-allocation-card {
+  min-width: 0;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05) !important;
+  overflow-wrap: anywhere;
+
+  h5, h6 {
+    color: #334155;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .row > * {
+    min-width: 0;
+  }
+
+  .badge {
+    white-space: normal;
+    padding: 7px 12px;
+  }
+
+  .alert {
+    border-radius: 8px;
+    line-height: 1.5;
+  }
+}
+
+// =====================================
+// 2. SUMMARY METRICS AND PROGRESS
+// =====================================
+.allocation-metric {
+  background: #f8fafc;
+  border-color: #e2e8f0 !important;
+  border-radius: 10px !important;
+
+  small {
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  h4 {
+    color: #1e293b;
+    font-size: 26px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.progress {
+  height: 8px;
+  border-radius: 8px;
+  background: #e2e8f0;
+}
+
+// =====================================
+// 3. GROUP-WISE SUMMARY
+// =====================================
+.allocation-group-card {
+  background: #fff;
+  border-color: #e2e8f0 !important;
+  border-radius: 10px !important;
+  color: #334155;
+
+  small {
+    display: block;
+    margin-top: 8px;
+    line-height: 1.5;
+  }
+}
+
+// =====================================
+// 4. TEAM LIST AND DROPDOWNS
+// =====================================
+.allocation-team-list {
+  border-color: #e2e8f0 !important;
+  border-radius: 10px !important;
+}
+
+.allocation-team-row {
+  color: #334155;
+  border-color: #e2e8f0 !important;
+
+  &:last-child {
+    border-bottom: 0 !important;
+  }
+
+  &:focus-within {
+    background: #f8fafc;
+  }
+
+  .bi-shield {
+    flex-shrink: 0;
+  }
+
+  .text-break {
+    min-width: 0;
+  }
+}
+
+.form-select {
+  min-height: 42px;
+  border-radius: 8px;
+  border-color: #cbd5e1;
+  color: #1e293b;
+  text-overflow: ellipsis;
+
+  &:focus {
+    border-color: #86b7fe;
+    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.15);
+  }
+
+  &:disabled {
+    background-color: #f1f5f9;
+    cursor: not-allowed;
+  }
+}
+
+// =====================================
+// 5. READINESS INDICATORS
+// =====================================
+.allocation-readiness {
+  background: #f8fafc;
+  border-color: #e2e8f0 !important;
+  border-radius: 10px !important;
+  line-height: 1.6;
+
+  > div + div {
+    margin-top: 4px;
+  }
+}
+
+// =====================================
+// 6. ACTIONS AND SUBMISSION STATE
+// =====================================
+.btn {
+  border-radius: 8px;
+  white-space: normal;
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.allocation-actions {
+  border-color: #e2e8f0 !important;
+
+  .btn {
+    min-height: 40px;
+    min-width: 112px;
+  }
+
+  .spinner-border {
+    vertical-align: -0.125em;
+  }
+}
+
+// =====================================
+// 7. RESPONSIVE AND ACCESSIBLE STYLING
+// =====================================
+@media (max-width: 575.98px) {
+  .allocation-metric {
+    padding: 12px !important;
+
+    h4 {
+      font-size: 22px;
+    }
+  }
+
+  .allocation-team-row {
+    padding: 12px !important;
+  }
+
+  .allocation-actions .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form-select, .btn, .progress-bar {
+    transition: none;
+  }
+}

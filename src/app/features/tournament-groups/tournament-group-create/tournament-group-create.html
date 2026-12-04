@@ -1,0 +1,168 @@
+<div class="tournament-group-create-container p-3 p-lg-4">
+  <!-- 1. PAGE HEADER -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h2>Create Group Configuration</h2>
+      <p class="text-muted mb-0">Configure tournament groups for league scheduling.</p>
+    </div>
+    @if (!isSubmitting) {
+      <a routerLink="/tournament-groups" [queryParams]="{ tournamentId: selectedTournamentId }"
+         class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-2"></i>Back to Tournament Groups
+      </a>
+    }
+  </div>
+
+  <!-- 2. LOADING AND ERROR STATES -->
+  @if (loadingTournaments) {
+    <div class="text-muted mb-3" role="status">
+      <span class="spinner-border spinner-border-sm me-2"></span>Loading tournaments...
+    </div>
+  }
+  @if (tournamentErrorMessage) {
+    <div class="alert alert-danger" role="alert">
+      {{ tournamentErrorMessage }}
+      <button type="button" class="btn btn-sm btn-outline-danger ms-2"
+              (click)="loadTournaments()" [disabled]="loadingTournaments || isSubmitting || !!savedConfiguration">Retry</button>
+    </div>
+  }
+  @if (!loadingTournaments && !tournamentErrorMessage && tournaments.length === 0) {
+    <div class="alert alert-info">No tournaments available. Create a tournament first.</div>
+  }
+  @if (errorMessage) {
+    <div class="alert alert-danger" role="alert">{{ errorMessage }}</div>
+  }
+  @if (savedConfiguration) {
+    <div class="alert alert-success" role="status">
+      Configuration created successfully.
+      <button type="button" class="btn btn-sm btn-outline-success ms-2"
+              (click)="openCreatedConfiguration()">Open Details</button>
+    </div>
+  }
+
+  <form [formGroup]="configurationForm" (ngSubmit)="createConfiguration()" novalidate>
+    <div class="content-card bg-white rounded-3 shadow-sm p-3 p-lg-4 mb-4">
+      <h5 class="mb-4">Configuration Details</h5>
+      <div class="row g-4">
+        <!-- 3. TOURNAMENT SELECTION -->
+        <div class="col-12">
+          <label for="tournamentId" class="form-label fw-semibold">Tournament <span class="text-danger">*</span></label>
+          <select id="tournamentId" class="form-select" formControlName="tournamentId"
+                  [class.is-invalid]="configurationForm.controls.tournamentId.touched && configurationForm.controls.tournamentId.invalid">
+            <option value="">-- Select Tournament --</option>
+            @for (tournament of tournaments; track tournament.id) {
+              <option [value]="tournament.id">{{ tournament.name }}</option>
+            }
+          </select>
+          <div class="invalid-feedback">Please select a tournament.</div>
+        </div>
+        @if (selectedTournament; as tournament) {
+          <div class="col-sm-6">
+            <div class="summary-card border rounded-3 p-3 h-100">
+              <div class="text-muted">Maximum Team Capacity</div>
+              <div class="fs-3 fw-semibold">{{ tournament.maxTeams }}</div>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="summary-card border rounded-3 p-3 h-100">
+              <div class="text-muted">Active Teams</div>
+              <div class="fs-3 fw-semibold">{{ activeTeamCount ?? '—' }}</div>
+              @if (loadingTeams) {
+                <small class="text-muted" role="status">Loading teams...</small>
+              }
+            </div>
+          </div>
+        }
+        @if (teamErrorMessage) {
+          <div class="col-12">
+            <div class="alert alert-danger mb-0" role="alert">
+              {{ teamErrorMessage }}
+              <button type="button" class="btn btn-sm btn-outline-danger ms-2"
+                      (click)="loadTournamentTeams()" [disabled]="loadingTeams || isSubmitting || !!savedConfiguration">Retry</button>
+            </div>
+          </div>
+        }
+
+        <!-- 4. CONFIGURATION NAME AND DESCRIPTION -->
+        <div class="col-12">
+          <label for="configurationName" class="form-label fw-semibold">Configuration Name <span class="text-danger">*</span></label>
+          <input id="configurationName" type="text" class="form-control" formControlName="name" maxlength="150"
+                 placeholder="e.g. Initial Group Configuration"
+                 [class.is-invalid]="configurationForm.controls.name.touched && configurationForm.controls.name.invalid">
+          <div class="invalid-feedback">Enter a non-blank name of up to 150 characters.</div>
+          <div class="form-text text-end">{{ configurationForm.controls.name.value.length }}/150</div>
+        </div>
+        <div class="col-12">
+          <label for="description" class="form-label fw-semibold">Description (Optional)</label>
+          <textarea id="description" class="form-control" formControlName="description" rows="3" maxlength="500"
+                    [class.is-invalid]="configurationForm.controls.description.touched && configurationForm.controls.description.invalid"></textarea>
+          <div class="invalid-feedback">Description must not exceed 500 characters.</div>
+          <div class="form-text text-end">{{ configurationForm.controls.description.value.length }}/500</div>
+        </div>
+
+        <!-- 5. NUMBER OF GROUPS -->
+        <div class="col-md-6">
+          <label for="numberOfGroups" class="form-label fw-semibold">Number of Groups <span class="text-danger">*</span></label>
+          <input id="numberOfGroups" type="number" class="form-control" formControlName="numberOfGroups"
+                 min="2" [attr.max]="maximumGroups >= 2 ? maximumGroups : null" step="1"
+                 [class.is-invalid]="configurationForm.controls.numberOfGroups.touched && configurationForm.controls.numberOfGroups.invalid">
+          <div class="invalid-feedback">Enter a whole number between 2 and the permitted maximum.</div>
+          @if (maximumGroups >= 2) {
+            <div class="form-text">Minimum: 2 · Maximum: {{ maximumGroups }}</div>
+          } @else if (selectedTournament) {
+            <div class="form-text text-danger">Tournament capacity must be at least four teams.</div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. ESTIMATED GROUP DISTRIBUTION -->
+    @if (estimatedGroups.length > 0) {
+      <div class="content-card bg-white rounded-3 shadow-sm p-3 p-lg-4 mb-4">
+        <h5>Estimated Group Distribution</h5>
+        <p class="text-muted">Balanced distribution of active teams for a single round-robin league.</p>
+        @if (insufficientActiveTeams) {
+          <div class="alert alert-warning" role="status">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            At least {{ configurationForm.controls.numberOfGroups.value * 2 }} active teams are required for two teams per group.
+            You can still create an empty DRAFT configuration.
+          </div>
+        }
+        <div class="row g-3 mb-4">
+          @for (group of estimatedGroups; track group.name) {
+            <div class="col-sm-6 col-xl-4">
+              <div class="group-estimate-card border rounded-3 p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                  <h6 class="mb-0">{{ group.name }}</h6>
+                  <span class="badge" [ngClass]="group.teamCount < 2 ? 'bg-warning text-dark' : 'bg-primary'">{{ group.teamCount }} teams</span>
+                </div>
+                <div class="text-muted"><i class="bi bi-calendar-event me-2"></i>{{ group.leagueMatches }} league matches</div>
+              </div>
+            </div>
+          }
+        </div>
+        <!-- 7. ESTIMATION SUMMARY -->
+        <div class="row g-3">
+          <div class="col-sm-4"><div class="summary-card bg-light rounded-3 p-3 h-100"><div class="text-muted">Total Groups</div><div class="fs-4 fw-semibold">{{ estimatedGroups.length }}</div></div></div>
+          <div class="col-sm-4"><div class="summary-card bg-light rounded-3 p-3 h-100"><div class="text-muted">Active Teams</div><div class="fs-4 fw-semibold">{{ activeTeamCount }}</div></div></div>
+          <div class="col-sm-4"><div class="summary-card bg-light rounded-3 p-3 h-100"><div class="text-muted">Estimated League Matches</div><div class="fs-4 fw-semibold">{{ estimatedLeagueMatches }}</div></div></div>
+        </div>
+        <p class="text-muted small mt-3 mb-0">This is an estimate only. Groups are created empty; actual team allocation and validation take place later. Knockout matches are not included.</p>
+      </div>
+    }
+
+    <!-- 8. FORM ACTIONS -->
+    <div class="d-flex flex-wrap justify-content-end gap-2">
+      @if (!isSubmitting) {
+        <a routerLink="/tournament-groups" [queryParams]="{ tournamentId: selectedTournamentId }" class="btn btn-outline-secondary">{{ savedConfiguration ? 'Back to List' : 'Cancel' }}</a>
+      }
+      <button type="submit" class="btn btn-primary" [disabled]="!canSubmit">
+        @if (isSubmitting) {
+          <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Creating...
+        } @else {
+          <i class="bi bi-plus-circle me-2"></i>Create Configuration
+        }
+      </button>
+    </div>
+  </form>
+</div>

@@ -1,0 +1,107 @@
+<!-- 1. Group Form Container and Header -->
+<section class="group-form-container card border-0 shadow-sm p-4"
+         aria-labelledby="group-form-title">
+  <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <h5 id="group-form-title" class="mb-1">
+        {{ isEditMode ? 'Edit Tournament Group' : 'Add Tournament Group' }}
+      </h5>
+      <p class="text-muted mb-0">Configure group information and display order.</p>
+    </div>
+    <button type="button" class="btn-close" aria-label="Close group form"
+            [disabled]="isSubmitting" (click)="cancel()"></button>
+  </div>
+
+  <!-- 2. API Error Message -->
+  @if (errorMessage) {
+    <div class="alert alert-danger" role="alert">
+      <i class="bi bi-exclamation-circle me-2" aria-hidden="true"></i>
+      {{ errorMessage }}
+    </div>
+  }
+
+  <form [formGroup]="groupForm" (ngSubmit)="submitForm()" novalidate>
+    <div class="row g-3">
+      <!-- 3. Group Name -->
+      <div class="col-md-8">
+        <label for="group-name" class="form-label">
+          Group Name <span class="text-danger">*</span>
+        </label>
+        <input id="group-name" type="text" class="form-control"
+               formControlName="name" maxlength="100" required
+               placeholder="e.g. Group E" autocomplete="off"
+               aria-describedby="group-name-help group-name-error"
+               [class.is-invalid]="groupForm.controls.name.invalid && (groupForm.controls.name.dirty || groupForm.controls.name.touched)" />
+        <div id="group-name-help" class="form-text text-end">{{ nameLength }}/100</div>
+        <div id="group-name-error" class="text-danger small" aria-live="polite">
+          @if (groupForm.controls.name.dirty || groupForm.controls.name.touched) {
+            @if (groupForm.controls.name.hasError('required') || groupForm.controls.name.hasError('blankName')) {
+              Group name is required and cannot contain only spaces.
+            } @else if (groupForm.controls.name.hasError('maxlength')) {
+              Group name cannot exceed 100 characters.
+            } @else if (groupForm.controls.name.hasError('duplicateName')) {
+              A group with this name already exists.
+            }
+          }
+        </div>
+      </div>
+
+      <!-- 4. Display Order -->
+      <div class="col-md-4">
+        <label for="group-display-order" class="form-label">
+          Display Order <span class="text-danger">*</span>
+        </label>
+        <input id="group-display-order" type="number" class="form-control"
+               formControlName="displayOrder" min="1" max="2147483647" step="1" required
+               aria-describedby="group-order-help group-order-error"
+               [class.is-invalid]="groupForm.controls.displayOrder.invalid && (groupForm.controls.displayOrder.dirty || groupForm.controls.displayOrder.touched)" />
+        <div id="group-order-help" class="form-text">Must be unique within this configuration.</div>
+        <div id="group-order-error" class="text-danger small" aria-live="polite">
+          @if (groupForm.controls.displayOrder.dirty || groupForm.controls.displayOrder.touched) {
+            @if (groupForm.controls.displayOrder.hasError('required')) {
+              Display order is required.
+            } @else if (groupForm.controls.displayOrder.hasError('min')) {
+              Display order must be at least 1.
+            } @else if (groupForm.controls.displayOrder.hasError('max')) {
+              Display order cannot exceed 2147483647.
+            } @else if (groupForm.controls.displayOrder.hasError('integer')) {
+              Display order must be a whole number.
+            } @else if (groupForm.controls.displayOrder.hasError('duplicateOrder')) {
+              This display order is already in use.
+            }
+          }
+        </div>
+      </div>
+
+      <!-- 5. Optional Description -->
+      <div class="col-12">
+        <label for="group-description" class="form-label">Description (Optional)</label>
+        <textarea id="group-description" class="form-control" formControlName="description"
+                  rows="3" maxlength="500" placeholder="Enter group description"
+                  aria-describedby="group-description-help group-description-error"
+                  [class.is-invalid]="groupForm.controls.description.invalid && (groupForm.controls.description.dirty || groupForm.controls.description.touched)"></textarea>
+        <div id="group-description-help" class="form-text text-end">{{ descriptionLength }}/500</div>
+        <div id="group-description-error" class="text-danger small" aria-live="polite">
+          @if ((groupForm.controls.description.dirty || groupForm.controls.description.touched) && groupForm.controls.description.hasError('maxlength')) {
+            Description cannot exceed 500 characters.
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. Form Actions -->
+    <div class="group-form-actions d-flex flex-wrap justify-content-end gap-2 border-top pt-3 mt-4">
+      <button type="button" class="btn btn-outline-secondary"
+              [disabled]="isSubmitting" (click)="cancel()">Cancel</button>
+      <button type="submit" class="btn btn-primary" [disabled]="!canSubmit">
+        @if (isSubmitting) {
+          <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+          Saving...
+        } @else {
+          <i class="bi me-2" [class.bi-check-lg]="isEditMode" [class.bi-plus-lg]="!isEditMode" aria-hidden="true"></i>
+          {{ isEditMode ? 'Save Changes' : 'Add Group' }}
+        }
+      </button>
+    </div>
+  </form>
+</section>

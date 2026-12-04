@@ -1,0 +1,342 @@
+// =====================================
+// 1. PAGE CONTAINER
+// =====================================
+.tournament-group-details-container {
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  h2 {
+    color: #1e293b;
+    font-weight: 600;
+  }
+
+  .row > .col {
+    min-width: 0;
+  }
+}
+
+// =====================================
+// 2. CONTENT AND CONFIGURATION CARDS
+// =====================================
+.content-card {
+  min-width: 0;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05) !important;
+
+  h4,
+  h5 {
+    color: #334155;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .text-break {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+// =====================================
+// 3. SUMMARY CARDS
+// =====================================
+.summary-card {
+  min-width: 0;
+  gap: 6px;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05) !important;
+
+  .summary-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: #f1f5f9;
+    color: #0d6efd;
+    font-size: 20px;
+  }
+
+  > .text-muted {
+    font-size: 13px;
+  }
+
+  h3 {
+    color: #1e293b;
+    font-size: 28px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// =====================================
+// 4. ALLOCATION PROGRESS AND STATUS
+// =====================================
+.progress {
+  height: 8px;
+  border-radius: 999px;
+  background-color: #e2e8f0;
+
+  .progress-bar {
+    border-radius: inherit;
+  }
+}
+
+.badge {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  max-width: 100%;
+  white-space: normal;
+}
+
+// =====================================
+// 5. GROUP CARDS AND EMPTY STATES
+// =====================================
+.group-card {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+
+  h5 {
+    min-width: 0;
+    font-size: 17px;
+  }
+
+  .empty-state {
+    min-height: 112px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .list-group-item {
+    min-width: 0;
+    border-color: #e2e8f0;
+    background: transparent;
+  }
+
+  .border-top {
+    border-color: #e2e8f0 !important;
+  }
+}
+
+// =====================================
+// 6. ALLOCATED AND UNALLOCATED TEAMS
+// =====================================
+.team-card {
+  min-width: 0;
+  background: #fff;
+  border-color: #e2e8f0 !important;
+  border-radius: 10px !important;
+}
+
+.team-card,
+.group-card .list-group-item {
+  > .bi {
+    flex-shrink: 0;
+  }
+
+  > .flex-grow-1 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  strong {
+    color: #334155;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+}
+
+// =====================================
+// 7. ACTIONS AND MESSAGES
+// =====================================
+.btn {
+  border-radius: 8px;
+  white-space: normal;
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.group-card .btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 6px 12px;
+
+  .bi,
+  .spinner-border {
+    flex-shrink: 0;
+  }
+}
+
+.content-card > .d-flex > .btn-primary {
+  min-height: 40px;
+  flex-shrink: 0;
+}
+
+app-group-form {
+  display: block;
+  min-width: 0;
+}
+
+.content-card > .small.text-muted {
+  line-height: 1.5;
+}
+
+.alert {
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+
+  .btn {
+    margin-block: 4px;
+  }
+}
+
+// =====================================
+// 7A. MANUAL AND RANDOM TEAM ALLOCATION
+// =====================================
+.manual-allocation-section {
+  > .d-flex > div:not(.allocation-actions) {
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+
+  .allocation-actions {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .allocation-actions > .btn {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    max-width: 100%;
+
+    .bi {
+      flex-shrink: 0;
+    }
+  }
+
+  > p {
+    line-height: 1.5;
+  }
+}
+
+.manual-allocation-editor,
+.random-allocation-editor {
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+app-manual-allocation,
+app-random-allocation-preview {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+// =====================================
+// 7B. CONFIGURATION VALIDATION AND REOPEN
+// =====================================
+.configuration-validation-section {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+
+app-configuration-validation {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+
+// =====================================
+// 8. RESPONSIVE LAYOUT
+// =====================================
+@media (max-width: 575.98px) {
+  .tournament-group-details-container {
+    padding: 12px !important;
+
+    h2 {
+      font-size: 24px;
+    }
+  }
+
+  .content-card {
+    padding: 16px !important;
+  }
+
+  .group-card .btn-sm {
+    flex: 1 1 100px;
+    min-height: 40px;
+  }
+
+  .content-card > .d-flex > .btn-primary {
+    width: 100%;
+  }
+
+  .manual-allocation-section {
+    > .d-flex > div:not(.allocation-actions) {
+      flex-basis: 100%;
+    }
+
+    .allocation-actions {
+      flex-basis: 100%;
+      width: 100%;
+
+      > .btn {
+        width: 100%;
+      }
+    }
+  }
+
+  .manual-allocation-editor,
+  .random-allocation-editor {
+    padding-top: 12px;
+  }
+
+  .alert .btn {
+    display: block;
+    margin-inline-start: 0 !important;
+    margin-top: 8px;
+  }
+
+  .summary-card h3 {
+    font-size: 24px;
+  }
+
+  .team-card,
+  .group-card .list-group-item {
+    flex-wrap: wrap;
+
+    > .flex-grow-1 {
+      flex-basis: 100px;
+    }
+  }
+
+  .badge {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-bar {
+    transition: none;
+  }
+}
