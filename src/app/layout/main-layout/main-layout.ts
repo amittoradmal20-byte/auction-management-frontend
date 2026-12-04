@@ -1,4 +1,3 @@
-
 import { Component, OnDestroy, OnInit } from '@angular/core';
 
 import {
@@ -26,20 +25,32 @@ import { AuthService } from '../../core/services/auth';
 })
 export class MainLayoutComponent implements OnInit, OnDestroy {
 
+  // =====================================
+  // 1. Component State
+  // =====================================
+
   pageTitle = 'Dashboard';
 
   isLoggingOut = false;
 
   isTestingTokenRefresh = false;
 
-  tokenRefreshTestMessage = ''; 
+  tokenRefreshTestMessage = '';
 
   private routerSubscription?: Subscription;
+
+  // =====================================
+  // 2. Constructor
+  // =====================================
 
   constructor(
     private router: Router,
     private authService: AuthService
   ) {}
+
+  // =====================================
+  // 3. Component Initialization
+  // =====================================
 
   ngOnInit(): void {
 
@@ -57,6 +68,10 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
 
   }
 
+  // =====================================
+  // 4. Dynamic Page Title
+  // =====================================
+
   private updatePageTitle(url: string): void {
 
     const route = url.split('?')[0].split('#')[0];
@@ -68,12 +83,30 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
       '/players': 'Players',
       '/teams': 'Teams',
       '/auctions': 'Auctions',
+      '/tournament-groups': 'Tournament Groups',
+      '/tournament-groups/create': 'Create Group Configuration',
       '/match-schedules': 'Match Schedules'
     };
 
-    this.pageTitle = pageTitles[route] ?? 'Dashboard';
+    // Exact routes take priority over dynamic routes.
+    if (pageTitles[route]) {
+      this.pageTitle = pageTitles[route];
+      return;
+    }
+
+    // Tournament Group Configuration Details
+    if (/^\/tournament-groups\/[^/]+$/.test(route)) {
+      this.pageTitle = 'Group Configuration Details';
+      return;
+    }
+
+    this.pageTitle = 'Dashboard';
 
   }
+
+  // =====================================
+  // 5. Logout
+  // =====================================
 
   logout(): void {
 
@@ -100,6 +133,10 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
     });
 
   }
+
+  // =====================================
+  // 6. Component Cleanup
+  // =====================================
 
   ngOnDestroy(): void {
 

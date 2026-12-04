@@ -1,0 +1,107 @@
+@if (configuration; as config) {
+  <section class="validation-panel" aria-label="Configuration readiness">
+
+    <!-- 1. Header and lifecycle status -->
+    <div class="validation-header d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+      <div class="d-flex align-items-center gap-3">
+        <span class="validation-header-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
+        <div>
+          <h5 class="mb-1">Configuration Readiness</h5>
+          <p class="small text-muted mb-0">Verify tournament groups before match scheduling.</p>
+        </div>
+      </div>
+      <span class="badge" [class.text-bg-warning]="isDraft" [class.text-bg-success]="isReady" [class.text-bg-secondary]="isLocked">{{ config.status }}</span>
+    </div>
+
+    <!-- 2. Compact configuration statistics -->
+    <div class="row g-2 mb-3 validation-metrics">
+      <div class="col-6 col-xl-3">
+        <div class="validation-metric border rounded p-2"><div class="small text-muted">Groups</div><div class="fs-5 fw-semibold">{{ config.totalGroups }}</div></div>
+      </div>
+      <div class="col-6 col-xl-3">
+        <div class="validation-metric border rounded p-2"><div class="small text-muted">Eligible teams</div><div class="fs-5 fw-semibold">{{ config.totalEligibleTeams }}</div></div>
+      </div>
+      <div class="col-6 col-xl-3">
+        <div class="validation-metric border rounded p-2"><div class="small text-muted">Allocated teams</div><div class="fs-5 fw-semibold">{{ config.totalAllocatedTeams }} / {{ config.totalEligibleTeams }}</div></div>
+      </div>
+      <div class="col-6 col-xl-3">
+        <div class="validation-metric border rounded p-2"><div class="small text-muted">League matches</div><div class="fs-5 fw-semibold">{{ totalLeagueMatches }}</div></div>
+      </div>
+    </div>
+
+    <!-- 3. Operation feedback and backend result -->
+    @if (isBusy) {
+      <div class="small text-muted mb-3 d-flex align-items-center gap-2" role="status">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        {{ isValidating ? 'Validating configuration...' : 'Reopening configuration...' }}
+      </div>
+    }
+    @if (errorMessage) {
+      <div class="alert alert-danger py-2 small" role="alert">{{ errorMessage }}</div>
+    }
+    @if (currentResult; as result) {
+      <div class="validation-result alert py-2 small" [class.alert-success]="result.configurationValid" [class.alert-danger]="!result.configurationValid" role="status">
+        <i class="bi me-1" [class.bi-check-circle]="result.configurationValid" [class.bi-exclamation-circle]="!result.configurationValid" aria-hidden="true"></i>
+        {{ result.configurationValid ? 'Configuration validated successfully.' : 'Configuration requires corrections before scheduling.' }}
+      </div>
+    }
+
+    <!-- 4. Backend readiness checklist -->
+    @if (isDraft || currentResult) {
+      <h6 class="mb-2">Readiness checklist</h6>
+      <div class="row g-2 mb-3 readiness-grid">
+        @for (check of readinessChecks; track check.label) {
+          <div class="col-12 col-lg-6">
+            <div class="readiness-item border rounded p-2 d-flex align-items-start gap-2 h-100">
+              <i class="bi readiness-icon" [ngClass]="{'bi-check-circle-fill text-success': check.state === 'passed', 'bi-x-circle-fill text-danger': check.state === 'failed', 'bi-exclamation-triangle-fill text-warning': check.state === 'warning', 'bi-clock text-secondary': check.state === 'pending'}" aria-hidden="true"></i>
+              <div class="flex-grow-1">
+                <div class="small fw-semibold">{{ check.label }}</div>
+                <div class="small text-muted">{{ check.description }}</div>
+              </div>
+              <span class="readiness-state small text-capitalize" [ngClass]="{'text-success': check.state === 'passed', 'text-danger': check.state === 'failed', 'text-warning': check.state === 'warning', 'text-secondary': check.state === 'pending'}">{{ check.state }}</span>
+            </div>
+          </div>
+        }
+      </div>
+      @if (!currentResult && !isBusy) {
+        <p class="small text-muted">Run validation to obtain the current backend readiness checks.</p>
+      }
+    }
+
+    <!-- 5. Validation warnings and errors -->
+    @if (errors.length > 0) {
+      <div class="alert alert-danger py-2 small" role="alert">
+        <div class="fw-semibold mb-1">Required corrections</div>
+        <ul class="mb-0 ps-3">@for (message of errors; track $index) { <li>{{ message }}</li> }</ul>
+      </div>
+    }
+    @if (warnings.length > 0) {
+      <div class="alert alert-warning py-2 small" role="status">
+        <div class="fw-semibold mb-1">Validation warnings</div>
+        <ul class="mb-0 ps-3">@for (message of warnings; track $index) { <li>{{ message }}</li> }</ul>
+      </div>
+    }
+
+    <!-- 6. Lifecycle actions -->
+    <div class="validation-actions border-top pt-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="small text-muted lifecycle-note">
+        @if (isDraft) {
+          Successful validation changes the status to READY and makes group allocation read-only.
+        } @else if (isReady) {
+          <i class="bi bi-lock me-1" aria-hidden="true"></i> Reopen to edit groups or allocations. Existing assignments are preserved.
+        } @else if (isLocked) {
+          <i class="bi bi-lock-fill me-1" aria-hidden="true"></i> This configuration is locked and cannot be reopened here.
+        }
+      </div>
+      @if (isDraft) {
+        <button type="button" class="btn btn-success btn-sm" [disabled]="!canValidate" (click)="validate()">
+          <i class="bi bi-shield-check me-1" aria-hidden="true"></i>{{ isValidating ? 'Validating...' : 'Validate Configuration' }}
+        </button>
+      } @else if (isReady) {
+        <button type="button" class="btn btn-outline-primary btn-sm" [disabled]="!canReopen" (click)="reopen()">
+          <i class="bi bi-unlock me-1" aria-hidden="true"></i>{{ isReopening ? 'Reopening...' : 'Reopen Configuration' }}
+        </button>
+      }
+    </div>
+  </section>
+}

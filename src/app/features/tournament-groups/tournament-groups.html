@@ -1,0 +1,222 @@
+<div class="tournament-groups-container p-4">
+
+  <!-- =====================================
+       1. PAGE HEADER
+  ====================================== -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h2>Tournament Groups</h2>
+      <p class="text-muted mb-0">Manage tournament groups and team allocations.</p>
+    </div>
+    @if (selectedTournamentId && !loadingTournaments && !deletingConfigurationId) {
+      <a routerLink="/tournament-groups/create"
+         [queryParams]="{ tournamentId: selectedTournamentId }"
+         class="btn btn-primary">
+        <i class="bi bi-plus-circle me-2"></i>Create Configuration
+      </a>
+    } @else {
+      <button type="button" class="btn btn-primary" disabled>
+        <i class="bi bi-plus-circle me-2"></i>Create Configuration
+      </button>
+    }
+  </div>
+
+  <!-- =====================================
+       2. TOURNAMENT SELECTION
+  ====================================== -->
+  <div class="content-card card border-0 shadow-sm p-4 mb-4">
+    <div class="row align-items-end g-3">
+      <div class="col-md-6">
+        <label for="tournamentSelect" class="form-label fw-semibold">Select Tournament</label>
+        <select id="tournamentSelect" class="form-select"
+                [value]="selectedTournamentId"
+                (change)="onTournamentChange($any($event.target).value)"
+                [disabled]="loadingTournaments || tournaments.length === 0 || deletingConfigurationId !== null">
+          <option value="">-- Select Tournament --</option>
+          @for (tournament of tournaments; track tournament.id) {
+            <option [value]="tournament.id">{{ tournament.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="col-md-6">
+        @if (loadingTournaments) {
+          <div class="text-muted" role="status">
+            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading tournaments...
+          </div>
+        } @else if (tournamentErrorMessage) {
+          <div class="alert alert-danger mb-0" role="alert">
+            {{ tournamentErrorMessage }}
+            <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="loadTournaments()">Retry</button>
+          </div>
+        } @else if (tournaments.length === 0) {
+          <p class="text-muted mb-0">No tournaments available.</p>
+        } @else if (selectedTournament; as tournament) {
+          <p class="text-muted mb-0">Maximum team capacity: {{ tournament.maxTeams }}</p>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================
+       3. SUMMARY CARDS
+  ====================================== -->
+  @if (selectedTournamentId && !loadingTournaments && !loading && !errorMessage && !tournamentErrorMessage) {
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-5 g-3 mb-4">
+      <div class="col">
+        <div class="summary-card card border-0 shadow-sm p-3 h-100">
+          <i class="bi bi-shield text-primary fs-4"></i>
+          <span class="text-muted">Active Teams</span>
+          <h3 class="mb-0">{{ activeTeamCount }}</h3>
+        </div>
+      </div>
+      <div class="col">
+        <div class="summary-card card border-0 shadow-sm p-3 h-100">
+          <i class="bi bi-diagram-3 text-primary fs-4"></i>
+          <span class="text-muted">Configurations</span>
+          <h3 class="mb-0">{{ totalConfigurations }}</h3>
+        </div>
+      </div>
+      <div class="col">
+        <div class="summary-card card border-0 shadow-sm p-3 h-100">
+          <i class="bi bi-pencil-square text-warning fs-4"></i>
+          <span class="text-muted">Draft</span>
+          <h3 class="mb-0">{{ draftCount }}</h3>
+        </div>
+      </div>
+      <div class="col">
+        <div class="summary-card card border-0 shadow-sm p-3 h-100">
+          <i class="bi bi-check-circle text-success fs-4"></i>
+          <span class="text-muted">Ready</span>
+          <h3 class="mb-0">{{ readyCount }}</h3>
+        </div>
+      </div>
+      <div class="col">
+        <div class="summary-card card border-0 shadow-sm p-3 h-100">
+          <i class="bi bi-lock text-secondary fs-4"></i>
+          <span class="text-muted">Locked</span>
+          <h3 class="mb-0">{{ lockedCount }}</h3>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- =====================================
+       4. CONFIGURATION LIST HEADER
+  ====================================== -->
+  <div class="content-card card border-0 shadow-sm p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <h5 class="mb-0">Group Configurations</h5>
+      <button type="button" class="btn btn-outline-secondary btn-sm"
+              (click)="loadConfigurations()"
+              [disabled]="loading || loadingTournaments || !selectedTournamentId || deletingConfigurationId !== null">
+        <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+      </button>
+    </div>
+
+    <!-- =====================================
+         5. ACTION MESSAGES
+    ====================================== -->
+    @if (successMessage) {
+      <div class="alert alert-success" role="status">{{ successMessage }}</div>
+    }
+    @if (deleteErrorMessage) {
+      <div class="alert alert-danger" role="alert">{{ deleteErrorMessage }}</div>
+    }
+
+    <!-- =====================================
+         6. LOADING, ERROR AND EMPTY STATES
+    ====================================== -->
+    @if (loading || loadingTournaments) {
+      <div class="text-center py-5" role="status">
+        <div class="spinner-border text-primary" aria-hidden="true"></div>
+        <p class="text-muted mt-3 mb-0">Loading tournament group data...</p>
+      </div>
+    } @else if (tournamentErrorMessage) {
+      <p class="text-muted">Retry loading tournaments to view configurations.</p>
+    } @else if (errorMessage) {
+      <div class="alert alert-danger" role="alert">
+        <i class="bi bi-exclamation-triangle me-2"></i>{{ errorMessage }}
+        <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="loadConfigurations()">Retry</button>
+      </div>
+    } @else if (!selectedTournamentId || configurations.length === 0) {
+      <div class="text-center py-5">
+        <i class="bi bi-diagram-3 fs-1 text-muted"></i>
+        <h5 class="mt-3">No Group Configurations Found</h5>
+        @if (selectedTournamentId) {
+          <p class="text-muted">No group configurations have been created for this tournament.</p>
+          <a routerLink="/tournament-groups/create" [queryParams]="{ tournamentId: selectedTournamentId }" class="btn btn-primary">Create Configuration</a>
+        } @else {
+          <p class="text-muted">Please select a tournament to view group configurations.</p>
+        }
+      </div>
+    } @else {
+
+      <!-- =====================================
+           7. CONFIGURATION CARDS
+      ====================================== -->
+      <div class="row row-cols-1 row-cols-lg-2 g-3">
+        @for (configuration of configurations; track configuration.id) {
+          <div class="col">
+            <article class="configuration-card card h-100 p-3">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <h5 class="mb-0 text-break">{{ configuration.name }}</h5>
+                <span class="badge" [ngClass]="{
+                  'bg-warning text-dark': configuration.status === 'DRAFT',
+                  'bg-success': configuration.status === 'READY',
+                  'bg-secondary': configuration.status === 'LOCKED'
+                }">{{ configuration.status }}</span>
+              </div>
+              @if (configuration.description) {
+                <p class="text-muted small text-break mb-2">{{ configuration.description }}</p>
+              }
+              <p class="text-muted small mb-3">{{ configuration.allocationMethod }} allocation</p>
+              <div class="row g-2 mb-3">
+                <div class="col-4"><small class="text-muted">Groups</small><div class="fw-semibold">{{ configuration.totalGroups }}</div></div>
+                <div class="col-4"><small class="text-muted">Allocated</small><div class="fw-semibold">{{ getAllocatedEligibleTeams(configuration) }}/{{ configuration.totalEligibleTeams }}</div></div>
+                <div class="col-4"><small class="text-muted">Unallocated</small><div class="fw-semibold">{{ configuration.totalUnallocatedTeams }}</div></div>
+              </div>
+              <div class="d-flex justify-content-between small mb-1">
+                <span>Allocation progress</span><span>{{ getAllocationProgress(configuration) }}%</span>
+              </div>
+              <div class="progress mb-3" role="progressbar" [attr.aria-label]="configuration.name + ' allocation progress'"
+                   [attr.aria-valuenow]="getAllocationProgress(configuration)" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar" [class.bg-success]="getAllocationProgress(configuration) === 100"
+                     [style.width.%]="getAllocationProgress(configuration)"></div>
+              </div>
+              @if (configuration.totalAllocatedTeams > getAllocatedEligibleTeams(configuration)) {
+                <p class="small text-warning-emphasis">Some saved allocations are no longer eligible.</p>
+              }
+              <p class="small text-muted mb-3">Updated: {{ configuration.updatedAt | date:'dd MMM yyyy, HH:mm' }}</p>
+
+              <!-- =====================================
+                   8. CONFIGURATION ACTIONS
+              ====================================== -->
+              <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mt-auto pt-3 border-top">
+                @if (!deletingConfigurationId) {
+                  <a [routerLink]="['/tournament-groups', configuration.id]" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-eye me-1"></i>View Details
+                  </a>
+                } @else {
+                  <button type="button" class="btn btn-sm btn-outline-primary" disabled>View Details</button>
+                }
+                @if (canDelete(configuration)) {
+                  <button type="button" class="btn btn-sm btn-outline-danger"
+                          [disabled]="loading || deletingConfigurationId !== null"
+                          (click)="deleteConfiguration(configuration)">
+                    @if (deletingConfigurationId === configuration.id) {
+                      <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Deleting...
+                    } @else {
+                      <i class="bi bi-trash me-1"></i>Delete
+                    }
+                  </button>
+                } @else {
+                  <span class="small text-muted"><i class="bi bi-lock me-1"></i>Read-only</span>
+                }
+              </div>
+            </article>
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>

@@ -1,0 +1,147 @@
+<section class="manual-allocation-card card border-0 shadow-sm p-3 p-md-4" aria-labelledby="manual-allocation-title" [attr.aria-busy]="isSubmitting">
+  <!-- 1. Header and messages -->
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <div>
+      <h5 id="manual-allocation-title" class="mb-1">Manual Team Allocation</h5>
+      <p class="text-muted mb-0">Assign eligible teams to groups. Changes are saved together.</p>
+    </div>
+    @if (hasUnsavedChanges) {
+      <span class="badge text-bg-warning">Unsaved changes</span>
+    }
+  </div>
+  @if (errorMessage) {
+    <div class="alert alert-danger" role="alert">{{ errorMessage }}</div>
+  }
+  @if (snapshotError) {
+    <div class="alert alert-danger" role="alert">{{ snapshotError }}</div>
+  }
+  @if (snapshotChanged || submissionBlocked) {
+    <div class="alert alert-warning" role="alert">
+      Saving is blocked. Review or copy your assignments before refreshing the configuration.
+    </div>
+  }
+  @if (ineligibleAllocationCount > 0) {
+    <div class="alert alert-warning" role="alert">
+      Saving will remove {{ ineligibleAllocationCount }} previously allocated ineligible team(s).
+    </div>
+  }
+
+  <!-- 2. Live allocation summary -->
+  <div class="row row-cols-2 row-cols-lg-4 g-3 mb-3">
+    <div class="col"><div class="allocation-metric border rounded p-3 h-100">
+      <small class="text-muted">Eligible Teams</small><h4 class="mb-0">{{ totalEligibleTeams }}</h4>
+    </div></div>
+    <div class="col"><div class="allocation-metric border rounded p-3 h-100">
+      <small class="text-muted">Allocated Teams</small><h4 class="mb-0">{{ totalAllocatedTeams }}</h4>
+    </div></div>
+    <div class="col"><div class="allocation-metric border rounded p-3 h-100">
+      <small class="text-muted">Unallocated Teams</small><h4 class="mb-0">{{ totalUnallocatedTeams }}</h4>
+    </div></div>
+    <div class="col"><div class="allocation-metric border rounded p-3 h-100">
+      <small class="text-muted">League Matches</small><h4 class="mb-0">{{ totalLeagueMatches }}</h4>
+    </div></div>
+  </div>
+  <div class="d-flex justify-content-between mb-2">
+    <span class="fw-semibold">Allocation Progress</span><span>{{ allocationProgress }}%</span>
+  </div>
+  <div class="progress mb-4" role="progressbar" aria-label="Allocation progress"
+       [attr.aria-valuenow]="allocationProgress" aria-valuemin="0" aria-valuemax="100">
+    <div class="progress-bar bg-success" [style.width.%]="allocationProgress"></div>
+  </div>
+
+  <!-- 3. Group-wise summary -->
+  <h6 class="mb-3">Group-wise Summary</h6>
+  <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3 mb-4">
+    @for (group of orderedGroups; track $index) {
+      <div class="col">
+        <div class="allocation-group-card border rounded p-3 h-100">
+          <div class="fw-semibold text-break mb-2">{{ group.name }}</div>
+          <div class="d-flex justify-content-between gap-2">
+            <span>{{ getGroupTeamCount(group.id) }} teams</span>
+            <span>{{ getGroupLeagueMatches(group.id) }} matches</span>
+          </div>
+          @if (getGroupTeamCount(group.id) < 2) {
+            <small class="text-warning-emphasis">Minimum 2 teams required for READY</small>
+          } @else {
+            <small class="text-success">Minimum group size satisfied</small>
+          }
+        </div>
+      </div>
+    } @empty {
+      <div class="col text-muted">No groups available.</div>
+    }
+  </div>
+
+  <!-- 4. Team assignment dropdowns -->
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h6 class="mb-0">Team Assignment</h6>
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-outline-secondary btn-sm"
+              [disabled]="controlsDisabled || !hasUnsavedChanges" (click)="resetAssignments()"
+              title="Restore previously saved assignments">
+        <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Reset
+      </button>
+      <button type="button" class="btn btn-outline-danger btn-sm"
+              [disabled]="controlsDisabled || totalAllocatedTeams === 0" (click)="clearAllAssignments()"
+              title="Set all teams to Unallocated">
+        <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Clear All
+      </button>
+    </div>
+  </div>
+  <div class="allocation-team-list border rounded mb-4">
+    @for (team of eligibleTeams; track $index) {
+      <div class="allocation-team-row row align-items-center g-2 mx-0 p-3 border-bottom">
+        <div class="col-12 col-md-7 d-flex align-items-center gap-2">
+          <i class="bi bi-shield text-secondary fs-4" aria-hidden="true"></i>
+          <div class="text-break">
+            <div class="fw-semibold">{{ team.teamName }}</div>
+            <small class="text-muted">{{ team.teamShortName }} · {{ team.status }}</small>
+          </div>
+        </div>
+        <div class="col-12 col-md-5">
+          <label class="visually-hidden" [for]="'manual-team-' + $index">Group for {{ team.teamName }}</label>
+          <select #groupSelect class="form-select" [id]="'manual-team-' + $index"
+                  [disabled]="controlsDisabled"
+                  (change)="assignTeam(team.tournamentTeamId, groupSelect.value)">
+            <option value="" [selected]="getAssignment(team.tournamentTeamId) === ''">Unallocated</option>
+            @for (group of orderedGroups; track $index) {
+              <option [value]="group.id" [selected]="getAssignment(team.tournamentTeamId) === group.id">{{ group.name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+    } @empty {
+      <div class="p-4 text-center text-muted">No eligible teams available.</div>
+    }
+  </div>
+
+  <!-- 5. Readiness indicators -->
+  <div class="allocation-readiness border rounded p-3 mb-3" aria-live="polite">
+    <h6>Allocation Readiness</h6>
+    <div [class.text-success]="allTeamsAllocated" [class.text-warning-emphasis]="!allTeamsAllocated">
+      <i class="bi me-2" [ngClass]="allTeamsAllocated ? 'bi-check-circle' : 'bi-exclamation-circle'" aria-hidden="true"></i>
+      {{ allTeamsAllocated ? 'All eligible teams allocated' : 'Not all eligible teams are allocated' }}
+    </div>
+    <div [class.text-success]="minimumGroupSizeSatisfied" [class.text-warning-emphasis]="!minimumGroupSizeSatisfied">
+      <i class="bi me-2" [ngClass]="minimumGroupSizeSatisfied ? 'bi-check-circle' : 'bi-exclamation-circle'" aria-hidden="true"></i>
+      {{ minimumGroupSizeSatisfied ? 'Minimum group sizes satisfied' : 'Each group needs at least two teams for READY' }}
+    </div>
+    <div [class.text-success]="balancedGroupSizes" [class.text-warning-emphasis]="!balancedGroupSizes">
+      <i class="bi me-2" [ngClass]="balancedGroupSizes ? 'bi-check-circle' : 'bi-exclamation-circle'" aria-hidden="true"></i>
+      {{ balancedGroupSizes ? 'Balanced group sizes' : 'Unequal group sizes (allowed)' }}
+    </div>
+    <small class="text-muted d-block mt-2">Incomplete allocations can be saved in DRAFT. Saving does not mark the configuration READY.</small>
+  </div>
+
+  <!-- 6. Save and cancel actions -->
+  <div class="allocation-actions d-flex flex-wrap justify-content-end gap-2 border-top pt-3">
+    <button type="button" class="btn btn-outline-secondary" [disabled]="isSubmitting" (click)="cancel()">Cancel</button>
+    <button type="button" class="btn btn-primary" [disabled]="!canSubmit" (click)="submitAllocation()">
+      @if (isSubmitting) {
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Saving...
+      } @else {
+        <i class="bi bi-check-lg me-2" aria-hidden="true"></i>Save Allocation
+      }
+    </button>
+  </div>
+</section>

@@ -1,4 +1,3 @@
-
 import { Routes } from '@angular/router';
 
 import { MainLayoutComponent } from './layout/main-layout/main-layout';
@@ -58,6 +57,14 @@ import { AuctionEdit } from './features/auctions/auction-edit/auction-edit';
 import { authGuard } from './core/guards/auth-guard';
 
 // =====================================
+// Tournament Groups
+// =====================================
+
+import { TournamentGroups } from './features/tournament-groups/tournament-groups';
+import { TournamentGroupCreate } from './features/tournament-groups/tournament-group-create/tournament-group-create';
+import { TournamentGroupDetails } from './features/tournament-groups/tournament-group-details/tournament-group-details';
+
+// =====================================
 // Match Schedules
 // =====================================
 
@@ -100,6 +107,25 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         component: DashboardComponent
+      },
+
+      // =====================================
+      // Tournament Group Routes
+      // =====================================
+
+      {
+        path: 'tournament-groups',
+        component: TournamentGroups
+      },
+
+      {
+        path: 'tournament-groups/create',
+        component: TournamentGroupCreate
+      },
+
+      {
+        path: 'tournament-groups/:configurationId',
+        component: TournamentGroupDetails
       },
 
       // =====================================

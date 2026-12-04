@@ -1,0 +1,130 @@
+<div class="random-allocation-preview">
+  <!-- 1. HEADER AND ACTIONS -->
+  <div class="preview-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div>
+      <h5 class="mb-1"><i class="bi bi-shuffle me-2" aria-hidden="true"></i>Random Allocation Preview</h5>
+      <p class="text-muted mb-0">Review balanced team assignments before saving.</p>
+    </div>
+    <button type="button" class="btn btn-outline-primary" [disabled]="!canRegenerate" (click)="regenerate()">
+      <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>{{ preview ? 'Regenerate' : 'Generate Preview' }}
+    </button>
+  </div>
+
+  <!-- 2. LOADING, ERRORS AND WARNINGS -->
+  @if (isLoading) {
+    <div class="py-4 text-center" role="status">
+      <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+      Generating random allocation preview...
+    </div>
+  }
+  @if (errorMessage) {
+    <div class="alert alert-danger" role="alert">{{ errorMessage }}</div>
+  }
+  @if (submissionBlocked) {
+    <div class="alert alert-warning" role="alert">Operations are blocked. Close the preview and refresh the configuration before trying again.</div>
+  }
+  @if (!isLoading && !preview && !errorMessage) {
+    <div class="alert alert-info">Generate a preview to see proposed team assignments.</div>
+  }
+
+  @if (!isLoading && preview; as result) {
+    @for (error of errors; track $index) {
+      <div class="alert alert-danger" role="alert">{{ error }}</div>
+    }
+    @for (warning of warnings; track $index) {
+      <div class="alert alert-warning">{{ warning }}</div>
+    }
+    @if (!previewValid) {
+      <div class="alert alert-danger" role="alert">This preview is unsuccessful or inconsistent. Confirmation is unavailable.</div>
+    }
+
+    <!-- 3. ALLOCATION SUMMARY -->
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <span class="badge text-bg-secondary">Not saved</span>
+      <span class="text-muted small">Random seed: {{ result.randomSeed }}</span>
+      <span class="text-muted small">Configuration version: {{ result.expectedVersion }}</span>
+    </div>
+    <div class="row g-3 mb-3 preview-summary">
+      @for (metric of [
+        { label: 'Total Groups', value: result.totalGroups },
+        { label: 'Eligible Teams', value: result.totalEligibleTeams },
+        { label: 'Allocated Teams', value: result.totalAllocatedTeams },
+        { label: 'Unallocated Teams', value: result.totalUnallocatedTeams },
+        { label: 'League Matches', value: totalLeagueMatches }
+      ]; track metric.label) {
+        <div class="col-6 col-lg preview-summary-item">
+          <div class="border rounded p-3 h-100">
+            <div class="text-muted small">{{ metric.label }}</div>
+            <div class="fs-4 fw-semibold">{{ metric.value }}</div>
+          </div>
+        </div>
+      }
+    </div>
+    <div class="d-flex justify-content-between mb-2">
+      <span class="fw-medium">Allocation Progress</span><span>{{ allocationProgress }}%</span>
+    </div>
+    <div class="progress mb-3" role="progressbar" aria-label="Allocation progress" [attr.aria-valuenow]="allocationProgress" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-bar bg-success" [style.width.%]="allocationProgress"></div>
+    </div>
+
+    <!-- 4. GROUP-WISE PREVIEW -->
+    <h6 class="mb-3">Group-wise Team Distribution</h6>
+    <div class="row g-3 mb-3 preview-groups">
+      @for (group of orderedGroups; track $index) {
+        <div class="col-12 col-lg-6">
+          <div class="preview-group-card border rounded p-3 h-100">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+              <h6 class="mb-0 text-break">{{ group.name }}</h6>
+              <span class="badge text-bg-light">{{ group.teams.length }} teams</span>
+            </div>
+            @if (group.description) {
+              <p class="small text-muted text-break">{{ group.description }}</p>
+            }
+            <div class="list-group list-group-flush">
+              @for (team of getOrderedTeams(group); track $index) {
+                <div class="list-group-item px-0 d-flex align-items-center gap-2 preview-team-row">
+                  <i class="bi bi-shield text-secondary" aria-hidden="true"></i>
+                  <div class="text-break">
+                    <div class="fw-medium">{{ team.teamName }}</div>
+                    <small class="text-muted">{{ team.teamShortName || '—' }} · {{ team.status }}</small>
+                  </div>
+                </div>
+              } @empty {
+                <div class="text-muted py-3">No teams allocated</div>
+              }
+            </div>
+            <div class="border-top pt-2 mt-2 small text-muted">{{ getGroupLeagueMatches(group) }} league matches</div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- 5. READINESS AND REPLACEMENT NOTICE -->
+    @if (previewValid) {
+      <div class="alert alert-success">
+        <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Balanced group sizes, all eligible teams allocated and minimum group sizes satisfied.
+      </div>
+    }
+    @if (hasExistingAllocations) {
+      <div class="alert alert-warning">
+        Confirming this allocation will replace all {{ existingAllocatedTeams }} previously saved team assignments.
+      </div>
+    }
+    <p class="small text-muted">Previewing or regenerating does not change saved allocations or the configuration version.</p>
+  }
+
+  <!-- 6. FOOTER ACTIONS -->
+  @if (!confirmationEnabled) {
+    <p class="small text-muted mb-2">Allocation confirmation is not yet enabled.</p>
+  }
+  <div class="preview-actions d-flex flex-wrap justify-content-end gap-2 border-top pt-3">
+    <button type="button" class="btn btn-outline-secondary" [disabled]="!canCancel" (click)="cancel()">Cancel</button>
+    <button type="button" class="btn btn-success" [disabled]="!canConfirm" (click)="confirm()">
+      @if (isSubmitting) {
+        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Saving...
+      } @else {
+        <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Confirm Allocation
+      }
+    </button>
+  </div>
+</div>

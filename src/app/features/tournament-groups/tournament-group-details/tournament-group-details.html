@@ -1,0 +1,337 @@
+<div class="tournament-group-details-container p-4">
+
+  <!-- 1. PAGE HEADER -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h2>Group Configuration Details</h2>
+      <p class="text-muted mb-0">Manage groups and tournament team allocations.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a routerLink="/tournament-groups"
+         [queryParams]="tournamentId ? { tournamentId: tournamentId } : {}"
+         class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-2"></i>Back to Tournament Groups
+      </a>
+      <button type="button" class="btn btn-outline-primary"
+              [disabled]="isLoading || isMutating || !configurationId"
+              (click)="refreshConfiguration()">
+        <i class="bi bi-arrow-clockwise me-2"></i>Refresh
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. LOADING AND ERROR STATES -->
+  @if (isLoading) {
+    <div class="content-card card border-0 shadow-sm p-5 text-center" role="status">
+      <div class="spinner-border text-primary mx-auto mb-3" aria-hidden="true"></div>
+      <span>Loading group configuration...</span>
+    </div>
+  } @else if (errorMessage) {
+    <div class="alert alert-danger" role="alert">
+      <i class="bi bi-exclamation-circle me-2"></i>{{ errorMessage }}
+      @if (configurationId) {
+        <button type="button" class="btn btn-sm btn-outline-danger ms-2"
+                (click)="refreshConfiguration()">Retry</button>
+      }
+    </div>
+  } @else if (configuration; as config) {
+
+    @if (successMessage) {
+      <div class="alert alert-success" role="status">
+        <i class="bi bi-check-circle me-2"></i>{{ successMessage }}
+      </div>
+    }
+
+    <!-- 3. CONFIGURATION INFORMATION -->
+    <section class="content-card card border-0 shadow-sm p-4 mb-4">
+      <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
+        <div class="text-break">
+          <h4 class="mb-2">{{ config.name }}</h4>
+          <p class="text-muted mb-0">{{ config.tournamentName }}</p>
+        </div>
+        <span class="badge" [ngClass]="{
+          'text-bg-warning': isDraft,
+          'text-bg-success': isReady,
+          'text-bg-secondary': isLocked
+        }">{{ config.status }}</span>
+      </div>
+      @if (config.description) {
+        <p class="text-break">{{ config.description }}</p>
+      }
+      <div class="row g-3 small">
+        <div class="col-sm-6 col-xl-3">
+          <span class="text-muted d-block">Allocation Method</span>
+          <strong>{{ config.allocationMethod }}</strong>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+          <span class="text-muted d-block">Version</span>
+          <strong>{{ config.version }}</strong>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+          <span class="text-muted d-block">Created</span>
+          <strong>{{ config.createdAt | date:'dd MMM yyyy, HH:mm' }}</strong>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+          <span class="text-muted d-block">Updated</span>
+          <strong>{{ config.updatedAt | date:'dd MMM yyyy, HH:mm' }}</strong>
+        </div>
+        @if (config.randomSeed !== null) {
+          <div class="col-12"><span class="text-muted">Random seed: </span>{{ config.randomSeed }}</div>
+        }
+      </div>
+      @if (isLocked) {
+        <div class="alert alert-secondary mt-3 mb-0"><i class="bi bi-lock me-2"></i>This configuration is locked and read-only.</div>
+      } @else if (isReady) {
+        <div class="alert alert-success mt-3 mb-0">This configuration has been validated.</div>
+      }
+    </section>
+
+    <!-- 4. SUMMARY CARDS -->
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-5 g-3 mb-4">
+      @for (metric of [
+        { label: 'Total Groups', value: config.totalGroups, icon: 'bi-diagram-3' },
+        { label: 'Eligible Teams', value: config.totalEligibleTeams, icon: 'bi-people' },
+        { label: 'Allocated Teams', value: allocatedEligibleTeams, icon: 'bi-person-check' },
+        { label: 'Unallocated Teams', value: config.totalUnallocatedTeams, icon: 'bi-person-dash' },
+        { label: 'League Matches', value: totalLeagueMatches, icon: 'bi-calendar-event' }
+      ]; track metric.label) {
+        <div class="col">
+          <div class="summary-card card border-0 shadow-sm p-3 h-100">
+            <div class="summary-icon mb-2"><i class="bi" [ngClass]="metric.icon"></i></div>
+            <span class="text-muted small">{{ metric.label }}</span>
+            <h3 class="mb-0">{{ metric.value }}</h3>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- 5. ALLOCATION PROGRESS AND WARNINGS -->
+    <section class="content-card card border-0 shadow-sm p-4 mb-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h5 class="mb-0">Allocation Progress</h5>
+        <strong>{{ allocatedEligibleTeams }}/{{ config.totalEligibleTeams }} ({{ allocationProgress }}%)</strong>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Eligible team allocation progress"
+           [attr.aria-valuenow]="allocationProgress" aria-valuemin="0" aria-valuemax="100">
+        <div class="progress-bar" [class.bg-success]="allocationProgress === 100 && config.totalUnallocatedTeams === 0"
+             [style.width.%]="allocationProgress"></div>
+      </div>
+      @if (hasIneligibleAllocations) {
+        <div class="alert alert-warning mt-3 mb-0" role="alert">Some allocated teams are no longer eligible. Review allocations before validation.</div>
+      }
+      @if (hasRosterMismatch) {
+        <div class="alert alert-warning mt-3 mb-0" role="alert">Configuration and roster data do not agree. Refresh before relying on these counts.</div>
+      }
+    </section>
+
+    <!-- 5A. MANUAL AND RANDOM TEAM ALLOCATION -->
+    @if (isDraft) {
+      <section class="content-card card border-0 shadow-sm p-4 mb-4 manual-allocation-section">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div>
+            <h5 class="mb-1">Team Allocation</h5>
+            <p class="text-muted small mb-0">Assign eligible teams manually or generate a balanced random allocation.</p>
+          </div>
+          <div class="d-flex flex-wrap gap-2 allocation-actions">
+            @if (!showManualAllocation) {
+              <button type="button" class="btn btn-primary"
+                      [disabled]="!canOpenManualAllocation" (click)="openManualAllocation()">
+                <i class="bi bi-person-lines-fill me-2" aria-hidden="true"></i>Manual Allocation
+              </button>
+            }
+            @if (!showRandomAllocation) {
+              <button type="button" class="btn btn-outline-success"
+                      [disabled]="!canOpenRandomAllocation" (click)="openRandomAllocation()">
+                <i class="bi bi-shuffle me-2" aria-hidden="true"></i>Random Allocation
+              </button>
+            }
+          </div>
+        </div>
+        @if (showManualAllocation) {
+          <p class="small text-muted mt-3 mb-2">The editor shows temporary assignments. The other sections show the last saved configuration.</p>
+          <div class="mt-3 manual-allocation-editor">
+            <app-manual-allocation
+              [groups]="groups"
+              [eligibleTeams]="eligibleTeams"
+              [isSubmitting]="isSubmitting"
+              [submissionBlocked]="allocationSubmissionBlocked"
+              [errorMessage]="allocationErrorMessage"
+              (saveAllocation)="saveAllocation($event)"
+              (cancelAllocation)="closeManualAllocation()">
+            </app-manual-allocation>
+          </div>
+        }
+        @if (eligibleTeams.length < minimumRandomEligibleTeams) {
+          <p class="small text-muted mt-3 mb-0">
+            Random allocation requires at least {{ minimumRandomEligibleTeams }} eligible teams
+            for {{ groups.length }} groups.
+          </p>
+        }
+        @if (showRandomAllocation) {
+          <p class="small text-muted mt-3 mb-2">
+            Preview assignments are not saved. The other sections show the last saved configuration.
+          </p>
+          <div class="mt-3 random-allocation-editor">
+            <app-random-allocation-preview
+              [preview]="randomPreview"
+              [isLoading]="isRandomPreviewLoading"
+              [isSubmitting]="isSubmitting"
+              [submissionBlocked]="randomPreviewSubmissionBlocked"
+              [confirmationEnabled]="true"
+              [errorMessage]="randomPreviewErrorMessage"
+              [existingAllocatedTeams]="config.totalAllocatedTeams"
+              (regeneratePreview)="generateRandomPreview()"
+              (confirmAllocation)="confirmRandomAllocation()"
+              (cancelPreview)="closeRandomAllocation()">
+            </app-random-allocation-preview>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- 5B. CONFIGURATION VALIDATION AND REOPEN -->
+    <section class="configuration-validation-section mb-4">
+      <app-configuration-validation
+        [configuration]="config"
+        [validationResult]="validationResult"
+        [isValidating]="isValidating"
+        [isReopening]="isReopening"
+        [actionsBlocked]="validationActionsBlocked"
+        [errorMessage]="validationErrorMessage"
+        (validateConfiguration)="validateConfiguration()"
+        (reopenConfiguration)="reopenConfiguration()">
+      </app-configuration-validation>
+    </section>
+
+    <!-- 6. GROUP-WISE TEAM DETAILS -->
+    <section class="content-card card border-0 shadow-sm p-4 mb-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h5 class="mb-0">Tournament Groups ({{ groups.length }})</h5>
+        @if (isDraft) {
+          <button type="button" class="btn btn-primary"
+                  [disabled]="!canAddGroup" (click)="openAddGroup()">
+            <i class="bi bi-plus-lg me-2" aria-hidden="true"></i>Add Group
+          </button>
+        }
+      </div>
+      <p class="small text-muted mb-2">Minimum groups: 2 · Maximum groups: {{ maximumGroups }}</p>
+      @if (isDraft && groups.length >= maximumGroups) {
+        <p class="small text-muted">Maximum group capacity reached.</p>
+      }
+      @if (isDraft && groups.length <= 2) {
+        <p class="small text-muted">At least two groups must be maintained.</p>
+      }
+      @if (groupErrorMessage && !showGroupForm) {
+        <div class="alert alert-danger" role="alert">{{ groupErrorMessage }}</div>
+      }
+      @if (requiresRefresh) {
+        <div class="alert alert-warning" role="alert">
+          Refresh before making further changes. Copy any unsaved form values first.
+          <button type="button" class="btn btn-sm btn-outline-secondary ms-2"
+                  [disabled]="isLoading || isMutating" (click)="refreshConfiguration()">Refresh</button>
+        </div>
+      }
+      @if (showGroupForm) {
+        <div class="mb-3">
+          <app-group-form [groups]="groups" [editingGroup]="editingGroup"
+                          [isSubmitting]="isSubmitting" [errorMessage]="groupErrorMessage"
+                          (saveGroup)="saveGroup($event)" (cancelForm)="closeGroupForm()">
+          </app-group-form>
+        </div>
+      }
+      <p class="text-muted small">Actual team allocations and single round-robin league match estimates.</p>
+      <div class="row row-cols-1 row-cols-lg-2 g-3">
+        @for (group of groups; track group.id) {
+          <div class="col">
+            <article class="group-card card h-100 p-3">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="text-break mb-0">{{ group.name }}</h5>
+                <span class="badge text-bg-light">{{ group.totalTeams }} teams</span>
+              </div>
+              @if (isDraft) {
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                  <button type="button" class="btn btn-sm btn-outline-primary"
+                          [disabled]="!canEditGroup(group)" (click)="openEditGroup(group)"
+                          [attr.aria-label]="'Edit ' + group.name">
+                    <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-danger"
+                          [disabled]="!canDeleteGroup(group)" (click)="deleteGroup(group)"
+                          [attr.aria-label]="'Delete ' + group.name">
+                    @if (deletingGroupId === group.id) {
+                      <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Deleting...
+                    } @else {
+                      <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete
+                    }
+                  </button>
+                </div>
+                @if (group.totalTeams > 0 || group.teams.length > 0) {
+                  <p class="small text-muted mt-2 mb-0">Remove team allocations before deleting this group.</p>
+                }
+              }
+              <p class="text-muted small mt-2 mb-2">Display order: {{ group.displayOrder }}</p>
+              @if (group.description) { <p class="small text-break">{{ group.description }}</p> }
+              @if (group.teams.length === 0) {
+                <div class="empty-state bg-light rounded text-center p-4 my-2">
+                  <i class="bi bi-people fs-3 text-secondary"></i>
+                  <p class="text-muted mb-0">No teams allocated</p>
+                </div>
+              } @else {
+                <div class="list-group list-group-flush mb-3">
+                  @for (team of group.teams; track team.tournamentTeamId) {
+                    <div class="list-group-item px-0 d-flex align-items-center gap-2">
+                      <i class="bi bi-shield text-primary" aria-hidden="true"></i>
+                      <div class="flex-grow-1 text-break">
+                        <strong>{{ team.teamName }}</strong>
+                        <div class="small text-muted">{{ team.teamShortName || '—' }}</div>
+                      </div>
+                      <span class="badge" [ngClass]="team.status === 'ACTIVE' ? 'text-bg-success' : 'text-bg-warning'">{{ team.status }}</span>
+                    </div>
+                  }
+                </div>
+              }
+              <div class="border-top pt-3 mt-auto d-flex justify-content-between">
+                <span class="text-muted">League matches</span><strong>{{ getGroupLeagueMatches(group) }}</strong>
+              </div>
+            </article>
+          </div>
+        } @empty {
+          <div class="col"><p class="text-muted mb-0">No groups found.</p></div>
+        }
+      </div>
+    </section>
+
+    <!-- 7. UNALLOCATED TEAMS -->
+    <section class="content-card card border-0 shadow-sm p-4 mb-4">
+      <h5>Unallocated Teams ({{ unallocatedTeams.length }})</h5>
+      <p class="text-muted small">Eligible tournament teams awaiting group allocation.</p>
+      <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+        @for (team of unallocatedTeams; track team.tournamentTeamId) {
+          <div class="col">
+            <div class="team-card border rounded p-3 h-100 d-flex align-items-center gap-3">
+              <i class="bi bi-shield fs-4 text-primary" aria-hidden="true"></i>
+              <div class="flex-grow-1 text-break">
+                <strong>{{ team.teamName }}</strong>
+                <div class="text-muted small">{{ team.teamShortName || '—' }}</div>
+              </div>
+              <span class="badge text-bg-success">{{ team.status }}</span>
+            </div>
+          </div>
+        } @empty {
+          <div class="col"><p class="text-muted mb-0">No unallocated eligible teams.</p></div>
+        }
+      </div>
+    </section>
+
+    <!-- 8. LEAGUE MATCH SUMMARY -->
+    <section class="content-card card border-0 shadow-sm p-4">
+      <div class="d-flex justify-content-between align-items-center gap-3">
+        <h5 class="mb-0">Total Estimated League Matches</h5>
+        <strong class="fs-4">{{ totalLeagueMatches }}</strong>
+      </div>
+      <p class="text-muted small mt-2 mb-0">Based on currently allocated active teams. Knockout matches are not included.</p>
+    </section>
+  } @else {
+    <div class="alert alert-secondary">No configuration details available.</div>
+  }
+</div>

@@ -1,0 +1,181 @@
+// =====================================
+// 1. PAGE CONTAINER
+// =====================================
+.tournament-groups-container {
+  min-width: 0;
+
+  h2 {
+    font-weight: 600;
+    color: #1e293b;
+  }
+}
+
+// =====================================
+// 2. CONTENT CARDS
+// =====================================
+.content-card {
+  background: #fff;
+  border-radius: 12px;
+  min-width: 0;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05) !important;
+
+  h5 {
+    color: #334155;
+    font-weight: 600;
+  }
+}
+
+// =====================================
+// 3. TOURNAMENT SELECTION
+// =====================================
+.form-label {
+  color: #334155;
+}
+
+.form-select {
+  min-height: 42px;
+  border-color: #cbd5e1;
+  border-radius: 8px;
+}
+
+// =====================================
+// 4. SUMMARY CARDS
+// =====================================
+.summary-card {
+  border-radius: 12px;
+  gap: 6px;
+  min-width: 0;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05) !important;
+
+  > .bi {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: #f1f5f9;
+    margin-bottom: 4px;
+  }
+
+  > .text-muted {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  h3 {
+    color: #1e293b;
+    font-size: 28px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// =====================================
+// 5. CONFIGURATION CARDS
+// =====================================
+.configuration-card {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+
+  &:hover,
+  &:focus-within {
+    border-color: #94a3b8;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+  }
+
+  h5 {
+    min-width: 0;
+    font-size: 17px;
+    line-height: 1.4;
+  }
+
+  .col-4 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    small {
+      font-size: 12px;
+    }
+
+    .fw-semibold {
+      color: #1e293b;
+      font-size: 18px;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .border-top {
+    border-color: #e2e8f0 !important;
+  }
+}
+
+// =====================================
+// 6. STATUS AND ALLOCATION PROGRESS
+// =====================================
+.badge {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.progress {
+  height: 8px;
+  border-radius: 999px;
+  background-color: #e2e8f0;
+
+  .progress-bar {
+    border-radius: inherit;
+  }
+}
+
+// =====================================
+// 7. ACTIONS AND MESSAGES
+// =====================================
+.btn {
+  border-radius: 8px;
+}
+
+.alert {
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+// =====================================
+// 8. RESPONSIVE LAYOUT
+// =====================================
+@media (max-width: 575.98px) {
+  .tournament-groups-container {
+    padding: 12px !important;
+
+    h2 {
+      font-size: 24px;
+    }
+  }
+
+  .content-card {
+    padding: 16px !important;
+  }
+
+  .configuration-card {
+    .col-4 .fw-semibold {
+      font-size: 16px;
+    }
+
+    .badge {
+      padding: 6px 8px;
+      font-size: 11px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .configuration-card,
+  .progress-bar {
+    transition: none;
+  }
+}
