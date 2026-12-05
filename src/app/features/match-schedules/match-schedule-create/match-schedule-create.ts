@@ -1,4 +1,3 @@
-
 import {
   Component,
   OnInit,
@@ -7,7 +6,7 @@ import {
 } from '@angular/core';
 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
+import { catchError, combineLatest, distinctUntilChanged, map, of, startWith, switchMap, Subject } from 'rxjs';
 import { TournamentTeamService } from '../../../core/services/tournament-team';
 import { TournamentTeamResponse } from '../../../core/models/tournament-team/tournament-team.model';
 
@@ -20,6 +19,8 @@ import { CommonModule } from '@angular/common';
 import {
   AbstractControl,
   FormBuilder,
+  FormControl,
+  FormGroup,
   ReactiveFormsModule,
   ValidationErrors,
   ValidatorFn,
@@ -45,6 +46,18 @@ import {
 import { MatchSchedulePreviewResponse } from '../../../core/models/match-schedule/match-schedule-preview.model';
 
 import { MatchScheduleCreateRequest } from '../../../core/models/match-schedule/match-schedule-create-request.model';
+
+import { TournamentGroupService } from '../../../core/services/tournament-group';
+import type { TournamentGroupConfigurationResponse } from '../../../core/models/tournament-group.model';
+import type {
+  CompetitionFormat,
+  QualificationMethod,
+  KnockoutMappingMethod,
+  KnockoutMappingTiming,
+  KnockoutRestStage,
+  MatchScheduleKnockoutConfigRequest,
+  MatchScheduleStageRestConfigRequest
+} from '../../../core/models/match-schedule/match-schedule-configuration.model';
 
 
 // =====================================
@@ -123,6 +136,23 @@ export const leagueConfigurationValidator: ValidatorFn = (
 };
 
 // =====================================
+// OPTIONAL INTEGER VALIDATORS
+// =====================================
+
+const optionalSafeIntegerValidator: ValidatorFn = (
+  control: AbstractControl
+): ValidationErrors | null => {
+  const value = control.value;
+  return value == null || Number.isSafeInteger(value)
+    ? null : { invalidSafeInteger: true };
+};
+
+type StageRestFormGroup = FormGroup<{
+  matchStage: FormControl<KnockoutRestStage>;
+  minimumRestMinutes: FormControl<number | null>;
+}>;
+
+// =====================================
 // 3. COMPONENT
 // =====================================
 
@@ -191,6 +221,52 @@ saving = false;
   previewErrorMessage = '';
   private previewRevision = 0;
   private verifiedRequestKey: string | null = null;
+
+  // Group-based scheduling state.
+  // Protected visibility allows subsequent component logic to reuse the service.
+  protected readonly tournamentGroupService = inject(TournamentGroupService);
+
+  groupConfigurations: TournamentGroupConfigurationResponse[] = [];
+  selectedGroupConfiguration: TournamentGroupConfigurationResponse | null = null;
+  loadingGroupConfigurations = false;
+  loadingGroupConfigurationDetails = false;
+  groupConfigurationsError = '';
+  groupConfigurationDetailsError = '';
+  private readonly groupConfigurationsRefresh$ = new Subject<void>();
+  private readonly groupConfigurationDetailsRefresh$ = new Subject<void>();
+
+  readonly competitionFormats: ReadonlyArray<{ value: CompetitionFormat; label: string }> = [
+    { value: 'STANDARD_LEAGUE', label: 'Standard League' },
+    { value: 'GROUP_BASED_LEAGUE', label: 'Group-Based League' }
+  ];
+
+  readonly groupPlayoffFormats: ReadonlyArray<{ value: PlayoffFormat; label: string }> = [
+    { value: 'NONE', label: 'No Playoffs' },
+    { value: 'SINGLE_ELIMINATION', label: 'Single Elimination' }
+  ];
+
+  readonly supportedQualifyingTeamCounts = [2, 4, 8, 16, 32] as const;
+
+  readonly knockoutMappingMethods: ReadonlyArray<{ value: KnockoutMappingMethod; label: string }> = [
+    { value: 'MANUAL', label: 'Manual Mapping' },
+    { value: 'RANDOM', label: 'Random Mapping' }
+  ];
+
+  readonly knockoutMappingTimings: ReadonlyArray<{ value: KnockoutMappingTiming; label: string }> = [
+    { value: 'BEFORE_LEAGUE', label: 'Before League' },
+    { value: 'AFTER_LEAGUE', label: 'After League' }
+  ];
+
+  readonly knockoutRestStages: ReadonlyArray<{ value: KnockoutRestStage; label: string }> = [
+    { value: 'ROUND_OF_32', label: 'Round of 32' },
+    { value: 'ROUND_OF_16', label: 'Round of 16' },
+    { value: 'QUARTERFINAL', label: 'Quarterfinal' },
+    { value: 'SEMIFINAL', label: 'Semifinal' },
+    { value: 'QUALIFIER_1', label: 'Qualifier 1' },
+    { value: 'ELIMINATOR', label: 'Eliminator' },
+    { value: 'QUALIFIER_2', label: 'Qualifier 2' },
+    { value: 'FINAL', label: 'Final' }
+  ];
 
 
   // =====================================
@@ -346,7 +422,38 @@ saving = false;
       ]
     ],
 
-    randomSeed: [null as number | null]
+    randomSeed: [null as number | null],
+
+    // Competition and group configuration
+    competitionFormat: this.fb.nonNullable.control<CompetitionFormat>(
+      'STANDARD_LEAGUE', Validators.required
+    ),
+    groupConfigurationId: this.fb.control<string | null>(null),
+    groupConfigurationVersion: this.fb.control<number | null>(null, [
+      Validators.min(0), optionalSafeIntegerValidator
+    ]),
+
+    // Qualification configuration
+    qualificationMethod: this.fb.control<QualificationMethod | null>(null),
+    qualifiersPerGroup: this.fb.control<number | null>(null, [
+      Validators.min(1), optionalSafeIntegerValidator
+    ]),
+
+    // Knockout mapping configuration
+    knockoutMappingMethod: this.fb.nonNullable.control<KnockoutMappingMethod>(
+      'MANUAL', Validators.required
+    ),
+    knockoutMappingTiming: this.fb.nonNullable.control<KnockoutMappingTiming>(
+      'AFTER_LEAGUE', Validators.required
+    ),
+    avoidSameGroupInFirstRound: this.fb.nonNullable.control(true),
+
+    // Stage-specific rest configuration
+    stageSpecificRestEnabled: this.fb.nonNullable.control(false),
+    leagueToKnockoutGapMinutes: this.fb.control<number | null>(null, [
+      Validators.min(0), optionalSafeIntegerValidator
+    ]),
+    stageRestConfigs: this.fb.array<StageRestFormGroup>([])
 
   }, {
     validators: [
@@ -366,6 +473,20 @@ saving = false;
     this.scheduleForm.valueChanges.pipe(
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(() => this.invalidatePreview());
+
+    this.f.competitionFormat.valueChanges.pipe(
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => this.onCompetitionFormatChange());
+
+    this.f.stageSpecificRestEnabled.valueChanges.pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => this.syncStageRestConfiguration());
+
+    this.initializeGroupConfigurationLoading();
+    this.f.qualifiersPerGroup.valueChanges.pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => this.syncGroupQualification());
 
     this.loadTournaments();
     this.f.tournamentId.valueChanges.pipe(
@@ -423,8 +544,29 @@ saving = false;
     return this.f.leagueFormat.value as LeagueFormat;
   }
 
+  get competitionFormat(): CompetitionFormat {
+    return this.f.competitionFormat.value;
+  }
+
+  get isGroupBasedLeague(): boolean {
+    return this.competitionFormat === 'GROUP_BASED_LEAGUE';
+  }
+
+  get availableLeagueFormats(): ReadonlyArray<{ value: LeagueFormat; label: string }> {
+    const formats: { value: LeagueFormat; label: string }[] = [
+      { value: 'SINGLE_ROUND_ROBIN', label: 'Single Round Robin' },
+      { value: 'DOUBLE_ROUND_ROBIN', label: 'Double Round Robin' },
+      { value: 'PARTIAL_ROUND_ROBIN', label: 'Partial Round Robin' }
+    ];
+    return this.isGroupBasedLeague ? formats.slice(0, 1) : formats;
+  }
+
+  get availablePlayoffFormats(): ReadonlyArray<{ value: PlayoffFormat; label: string }> {
+    return this.isGroupBasedLeague ? this.groupPlayoffFormats : this.playoffFormats;
+  }
+
   get isPartialRoundRobin(): boolean {
-    return this.leagueFormat === 'PARTIAL_ROUND_ROBIN';
+    return !this.isGroupBasedLeague && this.leagueFormat === 'PARTIAL_ROUND_ROBIN';
   }
 
   get opponentsToSkip(): number {
@@ -442,6 +584,11 @@ saving = false;
   }
 
   get matchesPerTeam(): number | null {
+    if (this.isGroupBasedLeague) {
+      const sizes = this.groupTeamCounts;
+      return sizes.length && sizes.every(size => size === sizes[0])
+        ? sizes[0] - 1 : null;
+    }
     if (!this.tournamentTeamsLoaded || this.activeTeamCount < 2) return null;
     const n = this.activeTeamCount;
     if (this.isPartialRoundRobin) {
@@ -452,6 +599,11 @@ saving = false;
   }
 
   get totalLeagueMatches(): number | null {
+    if (this.isGroupBasedLeague) {
+      return this.groupTeamCounts.length
+        ? this.groupTeamCounts.reduce((sum, n) => sum + n * (n - 1) / 2, 0)
+        : null;
+    }
     const matches = this.matchesPerTeam;
     return matches === null ? null : this.activeTeamCount * matches / 2;
   }
@@ -461,6 +613,11 @@ saving = false;
   }
 
   get selectedPlayoffFormat() {
+    if (this.isGroupBasedLeague) {
+      const option = this.groupPlayoffFormats.find(item => item.value === this.playoffFormat);
+      return option ? { ...option, qualifyingTeamCount: this.groupQualifyingTeamCount,
+        playoffMatchCount: Math.max(0, this.groupQualifyingTeamCount - 1) } : undefined;
+    }
     return this.playoffFormats.find(option => option.value === this.playoffFormat);
   }
 
@@ -478,10 +635,13 @@ saving = false;
   }
 
   get playoffConfigurationError(): string {
-    if (!this.selectedPlayoffFormat) {
+    if (!this.availablePlayoffFormats.some(option => option.value === this.playoffFormat)) {
       return 'Please select a valid playoff format.';
     }
     if (this.playoffFormat === 'NONE') return '';
+    if (this.isGroupBasedLeague) {
+      return this.groupQualificationError || this.knockoutConfigurationError;
+    }
     if (!this.tournamentTeamsLoaded || this.loadingTournamentTeams) {
       return this.tournamentTeamsError || 'Select a tournament and wait for its teams to load.';
     }
@@ -494,6 +654,8 @@ saving = false;
   onPlayoffFormatChange(): void {
     this.errorMessage = '';
     this.validationSuccessMessage = '';
+    this.syncGroupQualification();
+    this.syncKnockoutConfiguration();
     this.f.qualifyingTeamCount.setValue(this.qualifyingTeamCount, { emitEvent: false });
   }
 
@@ -619,6 +781,9 @@ saving = false;
     this.errorMessage = '';
     this.validationSuccessMessage = '';
 
+    if (this.isGroupBasedLeague) {
+      this.f.leagueFormat.setValue('SINGLE_ROUND_ROBIN', { emitEvent: false });
+    }
     this.syncOpponentSkip();
 
     this.f.opponentsToSkip.markAsUntouched();
@@ -1076,6 +1241,22 @@ saving = false;
 
       qualifyingTeamCount: this.qualifyingTeamCount,
 
+      // Competition and group configuration
+      competitionFormat: form.competitionFormat,
+      groupConfigurationId: this.isGroupBasedLeague ? form.groupConfigurationId : null,
+      groupConfigurationVersion: this.isGroupBasedLeague ? form.groupConfigurationVersion : null,
+
+      // Qualification and knockout configuration
+      qualificationMethod: this.isKnockoutMappingRequired ? form.qualificationMethod : null,
+      qualifiersPerGroup: this.isKnockoutMappingRequired ? form.qualifiersPerGroup : null,
+      knockoutConfig: this.buildKnockoutConfig(),
+
+      // Optional stage-specific rest configuration
+      stageSpecificRestEnabled: form.stageSpecificRestEnabled && this.isStageRestApplicable,
+      leagueToKnockoutGapMinutes: form.stageSpecificRestEnabled && this.isStageRestApplicable
+        ? form.leagueToKnockoutGapMinutes : null,
+      stageRestConfigs: this.buildStageRestConfigs(),
+
       startDate: form.startDate!,
 
       endDate: form.endDate!,
@@ -1125,14 +1306,14 @@ saving = false;
   // 18. VALIDATE FORM
   // =====================================
 
-  
+
 createSchedule(): void {
 
   if (this.saving) {
     return;
   }
 
-  if (!this.canCreateSchedule || !this.validateRequest()) {
+  if (!this.canCreateSchedule || !this.validateRequest() || !this.canCreateSchedule) {
     return;
   }
 
@@ -1141,6 +1322,11 @@ createSchedule(): void {
   // =====================================
 
   const request = this.buildCreateRequest();
+
+  // Configuration-only creation requires explicit acknowledgement.
+  if (this.isConfigurationOnlyCreation && !window.confirm(
+    `${this.configurationOnlyReason} Save a draft configuration without fixture simulation?`
+  )) return;
 
   console.log(
     'Creating Match Schedule:',
@@ -1208,6 +1394,13 @@ createSchedule(): void {
             error.error?.message ||
             'A conflicting match schedule already exists.';
 
+          if (request.competitionFormat === 'GROUP_BASED_LEAGUE' &&
+              this.isGroupBasedLeague && this.f.tournamentId.value === request.tournamentId) {
+            this.invalidatePreview();
+            this.refreshGroupConfigurations();
+            this.errorMessage += ' Please reselect and review the current group configuration before retrying.';
+          }
+
         } else {
 
           this.errorMessage =
@@ -1246,8 +1439,9 @@ createSchedule(): void {
     }
   }
 
-  if (this.playoffConfigurationError) {
-    this.errorMessage = this.playoffConfigurationError;
+  const configurationError = this.requestConfigurationError;
+  if (configurationError) {
+    this.errorMessage = configurationError;
     return false;
   }
 
@@ -1334,18 +1528,37 @@ createSchedule(): void {
   // 22. MANDATORY PREVIEW ACTION CONTROL
   // =====================================
 
-  get canPreviewSchedule(): boolean {
+  get isConfigurationOnlyCreation(): boolean {
+    return this.isGroupBasedLeague || this.hasUnsupportedStageRest;
+  }
+
+  get configurationOnlyReason(): string {
+    if (this.isGroupBasedLeague) {
+      return 'Group-based fixture simulation is not available yet.';
+    }
+    return this.hasUnsupportedStageRest
+      ? 'Positive stage-specific rest is not supported by fixture simulation yet.'
+      : '';
+  }
+
+  get canValidateConfiguration(): boolean {
     const seed = this.f.randomSeed.value;
     return this.scheduleForm.valid &&
       !this.loadingTournaments && !this.loadingTournamentTeams &&
       this.tournamentTeamsLoaded && this.activeTeamCount >= 2 &&
       (!this.isPartialRoundRobin || this.validSkipOptions.includes(this.opponentsToSkip)) &&
-      !this.playoffConfigurationError &&
+      !this.requestConfigurationError &&
       (seed === null || Number.isSafeInteger(seed)) &&
       this.validateSchedulingConfiguration(false);
   }
 
+  get canPreviewSchedule(): boolean {
+    return !this.isConfigurationOnlyCreation && this.canValidateConfiguration;
+  }
+
   get canCreateSchedule(): boolean {
+    if (this.saving || this.previewLoading || !this.canValidateConfiguration) return false;
+    if (this.isConfigurationOnlyCreation) return true;
     const preview = this.previewResponse;
     return this.canPreviewSchedule && !this.previewLoading &&
       !!preview && preview.previewSuccessful && preview.readyToCreate &&
@@ -1354,6 +1567,416 @@ createSchedule(): void {
       preview.analysis.allMandatoryConstraintsSatisfied &&
       preview.totalAllocatedMatches === preview.totalMatches &&
       this.verifiedRequestKey === JSON.stringify(this.buildCreateRequest());
+  }
+
+
+  // =====================================
+  // 23. TOURNAMENT GROUP API INTEGRATION
+  // =====================================
+
+  private initializeGroupConfigurationLoading(): void {
+    const context$ = combineLatest([
+      this.f.tournamentId.valueChanges.pipe(
+        startWith(this.f.tournamentId.value), distinctUntilChanged()
+      ),
+      this.f.competitionFormat.valueChanges.pipe(
+        startWith(this.f.competitionFormat.value), distinctUntilChanged()
+      )
+    ]);
+
+    combineLatest([
+      context$,
+      this.groupConfigurationsRefresh$.pipe(startWith(undefined))
+    ]).pipe(
+      switchMap(([[tournamentId, format]]) => {
+        this.groupConfigurations = [];
+        this.groupConfigurationsError = '';
+        this.f.groupConfigurationId.setValue(null);
+        this.loadingGroupConfigurations = !!tournamentId && format === 'GROUP_BASED_LEAGUE';
+
+        if (!tournamentId || format !== 'GROUP_BASED_LEAGUE') {
+          return of({ configurations: [] as TournamentGroupConfigurationResponse[], error: '' });
+        }
+
+        return this.tournamentGroupService.getConfigurationsByTournament(tournamentId).pipe(
+          map(configurations => ({
+            configurations: configurations.filter(configuration =>
+              configuration.tournamentId === tournamentId &&
+              this.isSelectableGroupConfiguration(configuration)
+            ),
+            error: ''
+          })),
+          catchError(() => of({
+            configurations: [] as TournamentGroupConfigurationResponse[],
+            error: 'Unable to load group configurations. Please retry.'
+          }))
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(result => {
+      this.groupConfigurations = result.configurations;
+      this.groupConfigurationsError = result.error;
+      this.loadingGroupConfigurations = false;
+    });
+
+    combineLatest([
+      context$,
+      this.f.groupConfigurationId.valueChanges.pipe(startWith(this.f.groupConfigurationId.value)),
+      this.groupConfigurationDetailsRefresh$.pipe(startWith(undefined))
+    ]).pipe(
+      switchMap(([[tournamentId, format], configurationId]) => {
+        this.selectedGroupConfiguration = null;
+        this.syncGroupQualification();
+        this.groupConfigurationDetailsError = '';
+        this.f.groupConfigurationVersion.setValue(null, { emitEvent: false });
+        this.invalidatePreview();
+        this.loadingGroupConfigurationDetails = false;
+
+        if (!tournamentId || format !== 'GROUP_BASED_LEAGUE' || !configurationId) {
+          return of({ configuration: null, error: '' });
+        }
+
+        if (!this.groupConfigurations.some(configuration => configuration.id === configurationId)) {
+          return of({ configuration: null, error: 'Please select an available group configuration.' });
+        }
+
+        this.loadingGroupConfigurationDetails = true;
+        return this.tournamentGroupService.getConfiguration(configurationId).pipe(
+          map(configuration => {
+            if (configuration.id !== configurationId ||
+                configuration.tournamentId !== tournamentId ||
+                !this.isSelectableGroupConfiguration(configuration)) {
+              return { configuration: null, error: 'The selected group configuration is no longer available. Refresh the list.' };
+            }
+            return { configuration, error: '' };
+          }),
+          catchError(() => of({ configuration: null, error: 'Unable to load group configuration details. Please retry.' }))
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(result => {
+      this.selectedGroupConfiguration = result.configuration;
+      this.groupConfigurationDetailsError = result.error;
+      this.f.groupConfigurationVersion.setValue(result.configuration?.version ?? null, { emitEvent: false });
+      this.loadingGroupConfigurationDetails = false;
+      this.syncGroupQualification();
+      this.invalidatePreview();
+    });
+  }
+
+  private isSelectableGroupConfiguration(configuration: TournamentGroupConfigurationResponse): boolean {
+    return (configuration.status === 'READY' || configuration.status === 'LOCKED') &&
+      Number.isSafeInteger(configuration.version) && configuration.version >= 0;
+  }
+
+  refreshGroupConfigurations(): void {
+    this.groupConfigurationsRefresh$.next();
+  }
+
+  refreshSelectedGroupConfiguration(): void {
+    this.groupConfigurationDetailsRefresh$.next();
+  }
+
+  // =====================================
+  // 24. COMPETITION FORMAT CHANGE
+  // =====================================
+
+  private onCompetitionFormatChange(): void {
+    this.invalidatePreview();
+    this.errorMessage = '';
+    this.validationSuccessMessage = '';
+
+    // The group API context subscription clears the selection and version.
+    // Do not suppress its selection events here.
+    if (this.isGroupBasedLeague) {
+      this.f.groupConfigurationId.addValidators(Validators.required);
+      this.f.groupConfigurationVersion.addValidators(Validators.required);
+    } else {
+      this.f.groupConfigurationId.removeValidators(Validators.required);
+      this.f.groupConfigurationVersion.removeValidators(Validators.required);
+    }
+
+    this.scheduleForm.patchValue({
+      leagueFormat: 'SINGLE_ROUND_ROBIN',
+      opponentsToSkip: 0,
+      playoffFormat: 'NONE',
+      qualifyingTeamCount: 0,
+      qualificationMethod: null,
+      qualifiersPerGroup: null,
+      knockoutMappingMethod: 'MANUAL',
+      knockoutMappingTiming: 'AFTER_LEAGUE',
+      avoidSameGroupInFirstRound: true,
+      stageSpecificRestEnabled: false,
+      leagueToKnockoutGapMinutes: null
+    }, { emitEvent: false });
+    this.f.stageRestConfigs.clear({ emitEvent: false });
+    this.syncGroupQualification();
+    this.syncKnockoutConfiguration();
+    this.f.groupConfigurationId.updateValueAndValidity({ emitEvent: false });
+    this.f.groupConfigurationVersion.updateValueAndValidity({ emitEvent: false });
+    this.scheduleForm.updateValueAndValidity({ emitEvent: false });
+  }
+
+  // =====================================
+  // 25. DYNAMIC GROUP QUALIFICATION
+  // =====================================
+
+  get groupTeamCounts(): number[] {
+    const configuration = this.selectedGroupConfiguration;
+    if (!this.isGroupBasedLeague || !configuration ||
+        configuration.id !== this.f.groupConfigurationId.value ||
+        configuration.tournamentId !== this.f.tournamentId.value) return [];
+    const sizes = configuration.groups.map(group => group.totalTeams);
+    return sizes.length >= 2 && sizes.every(n => Number.isSafeInteger(n) && n >= 2)
+      ? sizes : [];
+  }
+
+  get validQualifiersPerGroupOptions(): number[] {
+    const sizes = this.groupTeamCounts;
+    if (!sizes.length) return [];
+    const minimum = Math.min(...sizes);
+    return this.supportedQualifyingTeamCounts
+      .map(count => count / sizes.length)
+      .filter(count => Number.isInteger(count) && count >= 1 && count <= minimum);
+  }
+
+  get groupQualifyingTeamCount(): number {
+    const count = this.f.qualifiersPerGroup.value;
+    return this.isGroupBasedLeague && this.playoffFormat === 'SINGLE_ELIMINATION' &&
+      count !== null && this.validQualifiersPerGroupOptions.includes(count)
+      ? count * this.groupTeamCounts.length : 0;
+  }
+
+  get groupQualificationError(): string {
+    if (!this.isGroupBasedLeague || this.playoffFormat !== 'SINGLE_ELIMINATION') return '';
+    if (!this.groupTeamCounts.length) return 'Select a valid group configuration first.';
+    if (!this.validQualifiersPerGroupOptions.length) {
+      return 'No supported knockout qualification count is available for these groups.';
+    }
+    return this.groupQualifyingTeamCount > 0 ? '' : 'Select a valid number of qualifiers per group.';
+  }
+
+  private syncGroupQualification(): void {
+    const control = this.f.qualifiersPerGroup;
+    const enabled = this.isGroupBasedLeague && this.playoffFormat === 'SINGLE_ELIMINATION';
+    if (enabled) {
+      control.addValidators(Validators.required);
+      this.f.qualificationMethod.setValue('FIXED_PER_GROUP', { emitEvent: false });
+      if (control.value !== null && !this.validQualifiersPerGroupOptions.includes(control.value)) {
+        control.setValue(null, { emitEvent: false });
+      }
+    } else {
+      control.removeValidators(Validators.required);
+      control.setValue(null, { emitEvent: false });
+      this.f.qualificationMethod.setValue(null, { emitEvent: false });
+    }
+    control.updateValueAndValidity({ emitEvent: false });
+    if (this.isGroupBasedLeague) {
+      this.f.qualifyingTeamCount.setValue(this.groupQualifyingTeamCount, { emitEvent: false });
+    }
+    this.syncStageRestConfiguration();
+  }
+
+  // =====================================
+  // 26. KNOCKOUT MAPPING CONFIGURATION
+  // =====================================
+
+  get isKnockoutMappingRequired(): boolean {
+    return this.isGroupBasedLeague && this.playoffFormat === 'SINGLE_ELIMINATION';
+  }
+
+  get knockoutConfigurationError(): string {
+    if (!this.isKnockoutMappingRequired) return '';
+    if (!this.knockoutMappingMethods.some(option => option.value === this.f.knockoutMappingMethod.value)) {
+      return 'Select a valid knockout mapping method.';
+    }
+    if (!this.knockoutMappingTimings.some(option => option.value === this.f.knockoutMappingTiming.value)) {
+      return 'Select a valid knockout mapping timing.';
+    }
+    if (typeof this.f.avoidSameGroupInFirstRound.value !== 'boolean') {
+      return 'Select a valid same-group avoidance setting.';
+    }
+    return '';
+  }
+
+  private syncKnockoutConfiguration(): void {
+    if (!this.isKnockoutMappingRequired) {
+      this.scheduleForm.patchValue({
+        knockoutMappingMethod: 'MANUAL',
+        knockoutMappingTiming: 'AFTER_LEAGUE',
+        avoidSameGroupInFirstRound: true
+      }, { emitEvent: false });
+    }
+  }
+
+  buildKnockoutConfig(): MatchScheduleKnockoutConfigRequest | null {
+    if (!this.isKnockoutMappingRequired) return null;
+    return {
+      mappingMethod: this.f.knockoutMappingMethod.value,
+      mappingTiming: this.f.knockoutMappingTiming.value,
+      avoidSameGroupInFirstRound: this.f.avoidSameGroupInFirstRound.value
+    };
+  }
+
+  // Stage counts only; no participant assignments or fixture simulation.
+  get knockoutStageBreakdown(): ReadonlyArray<{
+    matchStage: KnockoutRestStage;
+    stageLabel: string;
+    matchCount: number;
+  }> {
+    const count = this.groupQualifyingTeamCount;
+    if (!this.isKnockoutMappingRequired || !count) return [];
+    const rounds: { teams: number; matchStage: KnockoutRestStage; stageLabel: string }[] = [
+      { teams: 32, matchStage: 'ROUND_OF_32', stageLabel: 'Round of 32' },
+      { teams: 16, matchStage: 'ROUND_OF_16', stageLabel: 'Round of 16' },
+      { teams: 8, matchStage: 'QUARTERFINAL', stageLabel: 'Quarterfinal' },
+      { teams: 4, matchStage: 'SEMIFINAL', stageLabel: 'Semifinal' },
+      { teams: 2, matchStage: 'FINAL', stageLabel: 'Final' }
+    ];
+    return rounds.filter(round => round.teams <= count).map(round => ({
+      matchStage: round.matchStage,
+      stageLabel: round.stageLabel,
+      matchCount: round.teams / 2
+    }));
+  }
+
+  // =====================================
+  // 27. STAGE-SPECIFIC REST CONFIGURATION
+  // =====================================
+
+  get isStageRestApplicable(): boolean {
+    return this.availableStageRestStages.length > 0;
+  }
+
+  get availableStageRestStages(): KnockoutRestStage[] {
+    if (this.isGroupBasedLeague) {
+      return this.knockoutStageBreakdown.map(stage => stage.matchStage);
+    }
+    switch (this.playoffFormat) {
+      case 'TOP_2_FINAL': return ['FINAL'];
+      case 'TOP_3_PLAYOFF':
+      case 'TOP_4_SEMIFINAL': return ['SEMIFINAL', 'FINAL'];
+      case 'TOP_4_PLAYOFF': return ['QUALIFIER_1', 'ELIMINATOR', 'QUALIFIER_2', 'FINAL'];
+      default: return [];
+    }
+  }
+
+  get stageRestControls() {
+    return this.f.stageRestConfigs;
+  }
+
+  private syncStageRestConfiguration(): void {
+    const stages = this.availableStageRestStages;
+    const rows = this.stageRestControls;
+    if (!stages.length || !this.f.stageSpecificRestEnabled.value) {
+      if (!stages.length) {
+        this.f.stageSpecificRestEnabled.setValue(false, { emitEvent: false });
+      }
+      this.f.leagueToKnockoutGapMinutes.setValue(null, { emitEvent: false });
+      rows.clear({ emitEvent: false });
+      return;
+    }
+    const existing = new Map(rows.controls.map(row => [row.controls.matchStage.value, row] as const));
+    if (rows.length === stages.length && stages.every((stage, i) => rows.at(i).controls.matchStage.value === stage)) return;
+    rows.clear({ emitEvent: false });
+    for (const stage of stages) {
+      rows.push(existing.get(stage) ?? this.fb.group({
+        matchStage: this.fb.nonNullable.control<KnockoutRestStage>(stage),
+        minimumRestMinutes: this.fb.control<number | null>(null, [
+          Validators.min(0), Validators.max(2147483647), optionalSafeIntegerValidator
+        ])
+      }), { emitEvent: false });
+    }
+  }
+
+  get stageRestConfigurationError(): string {
+    if (!this.f.stageSpecificRestEnabled.value) return '';
+    if (!this.isStageRestApplicable) return 'Select an applicable playoff format and qualification count.';
+    const gap = this.f.leagueToKnockoutGapMinutes.value;
+    if (gap !== null && (!Number.isSafeInteger(gap) || gap < 0 || gap > 2147483647)) {
+      return 'League-to-knockout gap must be a non-negative 32-bit integer.';
+    }
+    const seen = new Set<KnockoutRestStage>();
+    for (const row of this.stageRestControls.getRawValue()) {
+      if (!this.availableStageRestStages.includes(row.matchStage) || seen.has(row.matchStage)) {
+        return 'Invalid or duplicate stage rest configuration.';
+      }
+      seen.add(row.matchStage);
+      const minutes = row.minimumRestMinutes;
+      if (minutes !== null && (!Number.isSafeInteger(minutes) || minutes < 0 || minutes > 2147483647)) {
+        return 'Stage rest minutes must be a non-negative 32-bit integer.';
+      }
+    }
+    return '';
+  }
+
+  buildStageRestConfigs(): MatchScheduleStageRestConfigRequest[] {
+    if (!this.f.stageSpecificRestEnabled.value || !this.isStageRestApplicable) return [];
+    return this.stageRestControls.getRawValue().flatMap(row =>
+      row.minimumRestMinutes === null ? [] : [{
+        matchStage: row.matchStage,
+        minimumRestMinutes: row.minimumRestMinutes
+      }]);
+  }
+
+  // =====================================
+  // 28. COMPETITION AND REQUEST VALIDATION
+  // =====================================
+
+  get groupConfigurationError(): string {
+    if (!this.isGroupBasedLeague) return '';
+    if (this.loadingGroupConfigurations || this.loadingGroupConfigurationDetails) {
+      return 'Wait for group configuration loading to complete.';
+    }
+    if (this.groupConfigurationsError || this.groupConfigurationDetailsError) {
+      return this.groupConfigurationsError || this.groupConfigurationDetailsError;
+    }
+    const configuration = this.selectedGroupConfiguration;
+    if (!configuration || configuration.id !== this.f.groupConfigurationId.value ||
+        configuration.tournamentId !== this.f.tournamentId.value ||
+        !this.isSelectableGroupConfiguration(configuration) ||
+        configuration.version !== this.f.groupConfigurationVersion.value) {
+      return 'Select a current READY or LOCKED group configuration.';
+    }
+    const sizes = this.groupTeamCounts;
+    const allocated = sizes.reduce((sum, size) => sum + size, 0);
+    if (!sizes.length || sizes.length !== configuration.totalGroups ||
+        allocated !== configuration.totalAllocatedTeams ||
+        allocated !== configuration.totalEligibleTeams ||
+        configuration.totalUnallocatedTeams !== 0 ||
+        !this.tournamentTeamsLoaded || this.loadingTournamentTeams ||
+        allocated !== this.activeTeamCount) {
+      return 'Group allocation must include all active tournament teams. Refresh the configuration if needed.';
+    }
+    if (this.leagueFormat !== 'SINGLE_ROUND_ROBIN' || this.opponentsToSkip !== 0) {
+      return 'Group-Based League requires Single Round Robin with no skipped opponents.';
+    }
+    if (this.isKnockoutMappingRequired && this.f.qualificationMethod.value !== 'FIXED_PER_GROUP') {
+      return 'Select fixed qualification per group.';
+    }
+    return '';
+  }
+
+  get requestConfigurationError(): string {
+    if (!this.competitionFormats.some(option => option.value === this.competitionFormat)) {
+      return 'Select a valid competition format.';
+    }
+    if (!this.availableLeagueFormats.some(option => option.value === this.leagueFormat)) {
+      return 'Select a valid league format.';
+    }
+    const seed = this.f.randomSeed.value;
+    if (seed !== null && !Number.isSafeInteger(seed)) {
+      return 'Enter a safe integer random seed.';
+    }
+    return this.groupConfigurationError || this.playoffConfigurationError ||
+      this.stageRestConfigurationError;
+  }
+
+  // Positive stage-specific rest is not yet supported by fixture simulation.
+  get hasUnsupportedStageRest(): boolean {
+    return this.f.stageSpecificRestEnabled.value &&
+      ((this.f.leagueToKnockoutGapMinutes.value ?? 0) > 0 ||
+        this.buildStageRestConfigs().some(row => row.minimumRestMinutes > 0));
   }
 
 }

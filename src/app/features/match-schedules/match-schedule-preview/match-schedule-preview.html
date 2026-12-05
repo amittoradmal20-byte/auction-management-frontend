@@ -718,7 +718,7 @@
               @if (!canApplyRecommendation(recommendation)) {
                 <p class="small text-muted mt-2 mb-0">Not eligible to apply. {{ getRecommendationSimulationStatus(recommendation) === 'Failed' ? 'Alternative schedule failed validation.' : 'No verified improvement available.' }}</p>
               }
-              @if (recommendation.warnings?.length) {
+              @if (recommendation.warnings.length > 0) {
                 <details class="small mt-2"><summary class="text-muted">Considerations</summary><ul class="mb-0 ps-3 mt-1">@for (warning of recommendation.warnings; track $index) {<li>{{ warning }}</li>}</ul></details>
               }
             </article>

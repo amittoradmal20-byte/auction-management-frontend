@@ -6,7 +6,9 @@ import {
   HttpResponse
 } from '@angular/common/http';
 
-import { Observable } from 'rxjs';
+import { Observable, throwError } from 'rxjs';
+
+import { API_CONFIG } from '../config/api.config';
 
 import {
   MatchScheduleResponse
@@ -34,7 +36,7 @@ export class MatchScheduleService {
   private readonly http = inject(HttpClient);
 
   private readonly apiUrl =
-    'http://localhost:8080/api/v1/match-schedules';
+    `${API_CONFIG.BASE_URL}/match-schedules`;
 
   // =====================================
   // 1. GET SCHEDULE BY ID
@@ -69,6 +71,11 @@ export class MatchScheduleService {
   createSchedule(
     request: MatchScheduleCreateRequest
   ): Observable<MatchScheduleResponse> {
+
+    const versionError = this.validateGroupConfigurationVersion(request);
+    if (versionError) {
+      return throwError(() => new Error(versionError));
+    }
 
     return this.http.post<MatchScheduleResponse>(
       this.apiUrl,
@@ -162,9 +169,45 @@ export class MatchScheduleService {
     request: MatchScheduleCreateRequest
   ): Observable<MatchSchedulePreviewResponse> {
 
+    const versionError = this.validateGroupConfigurationVersion(request);
+    if (versionError) {
+      return throwError(() => new Error(versionError));
+    }
+
     return this.http.post<MatchSchedulePreviewResponse>(
       `${this.apiUrl}/preview`,
       request
     );
+  }
+  // =====================================
+  // 9. DELETE MATCH SCHEDULE
+  // =====================================
+
+  deleteSchedule(scheduleId: string): Observable<void> {
+
+    return this.http.delete<void>(
+      `${this.apiUrl}/${scheduleId}`
+    );
+  }
+
+  // =====================================
+  // 10. GROUP CONFIGURATION VERSION VALIDATION
+  // =====================================
+
+  private validateGroupConfigurationVersion(
+    request: MatchScheduleCreateRequest
+  ): string | null {
+
+    if (request.competitionFormat !== 'GROUP_BASED_LEAGUE') {
+      return null;
+    }
+
+    const version = request.groupConfigurationVersion;
+
+    if (version == null || !Number.isSafeInteger(version) || version < 0) {
+      return 'Group configuration version must be a non-negative safe integer.';
+    }
+
+    return null;
   }
 }

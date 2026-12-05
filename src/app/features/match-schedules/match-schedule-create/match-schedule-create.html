@@ -231,6 +231,148 @@
       </div>
 
       <!-- =====================================
+           COMPETITION FORMAT
+      ====================================== -->
+      <fieldset class="competition-format-configuration mb-4">
+        <legend class="h5 mb-3">
+          <i class="bi bi-diagram-3 me-2" aria-hidden="true"></i>
+          Competition Format
+        </legend>
+        <p class="text-muted small mb-3">
+          Select how tournament teams will compete during the league stage.
+        </p>
+        <div class="row g-3">
+          @for (option of competitionFormats; track option.value) {
+            <div class="col-md-6">
+              <label class="competition-format-card border rounded p-3 d-block h-100"
+                     [class.border-primary]="competitionFormat === option.value"
+                     [class.border-2]="competitionFormat === option.value"
+                     [class.bg-light]="competitionFormat === option.value"
+                     [for]="'competition-format-' + option.value">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                  <input type="radio" class="form-check-input mt-0"
+                         formControlName="competitionFormat"
+                         [id]="'competition-format-' + option.value"
+                         [value]="option.value">
+                  <i class="bi fs-5" aria-hidden="true"
+                     [ngClass]="option.value === 'STANDARD_LEAGUE' ? 'bi-list-ol' : 'bi-grid' "></i>
+                  <span class="fw-semibold">{{ option.label }}</span>
+                </div>
+                @if (option.value === 'STANDARD_LEAGUE') {
+                  <div class="small text-muted mb-2">All participating teams compete in a common league.</div>
+                  <div class="small">Single, Double or Partial Round Robin</div>
+                } @else {
+                  <div class="small text-muted mb-2">Teams compete within their assigned tournament groups.</div>
+                  <div class="small">Group-wise league and dynamic knockout</div>
+                }
+              </label>
+            </div>
+          }
+        </div>
+        @if (f.competitionFormat.touched && f.competitionFormat.invalid) {
+          <div class="text-danger small mt-2">Please select a competition format.</div>
+        }
+      </fieldset>
+
+      <!-- =====================================
+           TOURNAMENT GROUP CONFIGURATION
+      ====================================== -->
+      @if (isGroupBasedLeague) {
+        <section class="tournament-group-configuration mb-4" aria-labelledby="group-configuration-heading">
+          <h5 id="group-configuration-heading" class="mb-3">
+            <i class="bi bi-diagram-3 me-2"></i>Tournament Group Configuration
+          </h5>
+          <div class="group-configuration-panel border rounded p-3">
+            <div class="row g-3 align-items-end">
+              <div class="col-md-8">
+                <label for="groupConfigurationId" class="form-label">
+                  Group Configuration <span class="text-danger">*</span>
+                </label>
+                <select id="groupConfigurationId" class="form-select"
+                        formControlName="groupConfigurationId"
+                        [class.is-invalid]="f.groupConfigurationId.touched && f.groupConfigurationId.invalid">
+                  <option [ngValue]="null">-- Select Group Configuration --</option>
+                  @for (configuration of groupConfigurations; track configuration.id) {
+                    <option [ngValue]="configuration.id">
+                      {{ configuration.name }} ({{ configuration.status }})
+                    </option>
+                  }
+                </select>
+                <div class="form-text">Only READY or LOCKED configurations for the selected tournament are available.</div>
+              </div>
+              <div class="group-refresh-control col-md-4">
+                <button type="button" class="btn btn-outline-secondary"
+                        [disabled]="!f.tournamentId.value || loadingGroupConfigurations || saving"
+                        (click)="refreshGroupConfigurations()">
+                  <i class="bi bi-arrow-clockwise me-2"></i>Refresh Configurations
+                </button>
+              </div>
+            </div>
+            @if (!f.tournamentId.value) {
+              <div class="text-muted small mt-3">Select a tournament first.</div>
+            } @else if (loadingGroupConfigurations) {
+              <div class="small text-muted mt-3" role="status">
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading group configurations...
+              </div>
+            } @else if (groupConfigurationsError) {
+              <div class="alert alert-danger mt-3 mb-0" role="alert">{{ groupConfigurationsError }}</div>
+            } @else if (groupConfigurations.length === 0) {
+              <div class="alert alert-warning mt-3 mb-0">
+                No READY or LOCKED group configurations are available. Create and validate a configuration in Tournament Groups first.
+              </div>
+            } @else if (loadingGroupConfigurationDetails) {
+              <div class="small text-muted mt-3" role="status">
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading group details...
+              </div>
+            } @else if (groupConfigurationDetailsError) {
+              <div class="alert alert-danger mt-3 mb-0" role="alert">
+                {{ groupConfigurationDetailsError }}
+                <button type="button" class="btn btn-sm btn-outline-danger ms-2"
+                        [disabled]="saving" (click)="refreshSelectedGroupConfiguration()">Retry Details</button>
+              </div>
+            } @else if (selectedGroupConfiguration; as configuration) {
+              <div class="group-configuration-details border-top mt-3 pt-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                  <div>
+                    <h6 class="mb-1">{{ configuration.name }}
+                      <span class="badge ms-2" [ngClass]="configuration.status === 'READY' ? 'bg-success' : 'bg-secondary'">{{ configuration.status }}</span>
+                    </h6>
+                    <div class="small text-muted">Version {{ configuration.version }} · {{ configuration.allocationMethod }} allocation</div>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="saving"
+                          (click)="refreshSelectedGroupConfiguration()">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Refresh Details
+                  </button>
+                </div>
+                <div class="group-configuration-stats row g-3 mb-3">
+                  <div class="col-6 col-lg-3"><div class="small text-muted">Groups</div><div class="fs-4 fw-semibold">{{ configuration.totalGroups }}</div></div>
+                  <div class="col-6 col-lg-3"><div class="small text-muted">Eligible Teams</div><div class="fs-4 fw-semibold">{{ configuration.totalEligibleTeams }}</div></div>
+                  <div class="col-6 col-lg-3"><div class="small text-muted">Allocated Teams</div><div class="fs-4 fw-semibold">{{ configuration.totalAllocatedTeams }}</div></div>
+                  <div class="col-6 col-lg-3"><div class="small text-muted">Unallocated Teams</div><div class="fs-4 fw-semibold">{{ configuration.totalUnallocatedTeams }}</div></div>
+                </div>
+                <div class="group-configuration-cards row g-3">
+                  @for (group of configuration.groups; track group.id) {
+                    <div class="col-6 col-lg-3">
+                      <div class="group-configuration-card border rounded bg-light p-3 h-100">
+                        <div class="fw-semibold">{{ group.name }}</div>
+                        <div class="small text-muted">{{ group.totalTeams }} teams</div>
+                        <div class="small">{{ group.totalTeams * (group.totalTeams - 1) / 2 }} league matches</div>
+                      </div>
+                    </div>
+                  }
+                </div>
+                @if (groupConfigurationError) {
+                  <div class="alert alert-warning mt-3 mb-0" role="alert">{{ groupConfigurationError }}</div>
+                } @else {
+                  <div class="small text-success mt-3"><i class="bi bi-check-circle me-1"></i>Group configuration checks passed.</div>
+                }
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- =====================================
 
            SCHEDULING CONFIGURATION
 
@@ -244,7 +386,7 @@
 
       </h5>
 
-      <div class="row g-4 mb-4">
+      <div class="league-scheduling-configuration row g-4 mb-4">
 
         <!-- Scheduling Type -->
 
@@ -296,25 +438,18 @@
 
             formControlName="leagueFormat">
 
-            <option value="SINGLE_ROUND_ROBIN">
-
-              Single Round Robin
-
-            </option>
-
-            <option value="DOUBLE_ROUND_ROBIN">
-
-              Double Round Robin
-
-            </option>
-
-            <option value="PARTIAL_ROUND_ROBIN">
-
-              Partial Round Robin
-
-            </option>
+            @for (option of availableLeagueFormats; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
 
           </select>
+
+          @if (isGroupBasedLeague) {
+            <div class="form-text">
+              Single Round Robin is currently supported for group-based leagues.
+              Teams play against other teams within their assigned group.
+            </div>
+          }
 
         </div>
 
@@ -385,6 +520,42 @@
         }
 
         <!-- League Match Summary -->
+        @if (isGroupBasedLeague) {
+          <div class="col-12">
+            <div class="border rounded p-3 bg-light">
+              <h6 class="mb-3"><i class="bi bi-bar-chart me-2"></i>League Match Summary</h6>
+              @if (selectedGroupConfiguration; as configuration) {
+                @if (!groupConfigurationError && totalLeagueMatches !== null) {
+                  <div class="row g-3 mb-3">
+                    <div class="col-6 col-lg-3"><div class="text-muted small">Active Teams</div><div class="fs-4 fw-semibold">{{ activeTeamCount }}</div></div>
+                    <div class="col-6 col-lg-3"><div class="text-muted small">Groups</div><div class="fs-4 fw-semibold">{{ configuration.totalGroups }}</div></div>
+                    <div class="col-6 col-lg-3"><div class="text-muted small">Matches per Team</div><div class="fs-4 fw-semibold">{{ matchesPerTeam ?? 'Varies' }}</div></div>
+                    <div class="col-6 col-lg-3"><div class="text-muted small">Total League Matches</div><div class="fs-4 fw-semibold">{{ totalLeagueMatches }}</div></div>
+                  </div>
+                  <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                      <thead><tr><th scope="col">Group</th><th scope="col">Teams</th><th scope="col">Matches per Team</th><th scope="col">League Matches</th></tr></thead>
+                      <tbody>
+                        @for (group of configuration.groups; track group.id) {
+                          <tr><th scope="row">{{ group.name }}</th><td>{{ group.totalTeams }}</td><td>{{ group.totalTeams - 1 }}</td><td>{{ group.totalTeams * (group.totalTeams - 1) / 2 }}</td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                  @if (matchesPerTeam === null) {
+                    <div class="small text-muted mt-3">Group sizes differ. Matches per team vary by group; this does not invalidate league pairing.</div>
+                  }
+                  <div class="small text-success mt-3"><i class="bi bi-check-circle me-1"></i>Valid league pairing configuration</div>
+                } @else {
+                  <div class="small text-warning">{{ groupConfigurationError || 'League match calculation is unavailable.' }}</div>
+                }
+              } @else {
+                <div class="small text-muted">Select a valid group configuration to calculate league matches.</div>
+              }
+              <div class="form-text">Estimated match counts only. Calendar capacity and fairness are not verified by this summary.</div>
+            </div>
+          </div>
+        } @else {
 
         @if (tournamentTeamsLoaded) {
 
@@ -452,6 +623,7 @@
 
         }
 
+        }
       </div>
 
       <!-- =====================================
@@ -471,17 +643,36 @@
             <select id="playoffFormat" class="form-select"
                     formControlName="playoffFormat"
                     [class.is-invalid]="tournamentTeamsLoaded && !!playoffConfigurationError">
-              @for (option of playoffFormats; track option.value) {
+              @for (option of availablePlayoffFormats; track option.value) {
                 <option [ngValue]="option.value">{{ option.label }}</option>
               }
             </select>
             <div class="form-text">Choose how teams qualify for the knockout stage.</div>
           </div>
+          @if (isKnockoutMappingRequired) {
+            <div class="col-md-6">
+              <label for="qualifiersPerGroup" class="form-label">
+                Qualifiers per Group <span class="text-danger">*</span>
+              </label>
+              <select id="qualifiersPerGroup" class="form-select"
+                      formControlName="qualifiersPerGroup"
+                      [class.is-invalid]="f.qualifiersPerGroup.touched && !!groupQualificationError">
+                <option [ngValue]="null">-- Select Qualifiers per Group --</option>
+                @for (count of validQualifiersPerGroupOptions; track count) {
+                  <option [ngValue]="count">{{ count }} per group</option>
+                }
+              </select>
+              <div class="form-text">The same number of teams qualifies from each group. Supported total knockout sizes are 2, 4, 8, 16 and 32.</div>
+              @if (validQualifiersPerGroupOptions.length === 0) {
+                <div class="small text-warning mt-1">{{ groupQualificationError }}</div>
+              }
+            </div>
+          }
           <div class="col-md-6">
             <label for="qualifyingTeamCount" class="form-label">Qualifying Team Count</label>
             <input id="qualifyingTeamCount" type="number" class="form-control"
                    formControlName="qualifyingTeamCount" readonly>
-            <div class="form-text">Automatically determined by the selected playoff format.</div>
+            <div class="form-text">{{ isKnockoutMappingRequired ? 'Calculated from the number of groups and qualifiers per group.' : 'Automatically determined by the selected playoff format.' }}</div>
           </div>
         </div>
 
@@ -496,26 +687,47 @@
           <div class="row g-3">
             <div class="col-6 col-lg-3">
               <div class="text-muted small">Qualifying Teams</div>
-              <div class="fs-4 fw-semibold">{{ qualifyingTeamCount }}</div>
+              <div class="fs-4 fw-semibold">{{ playoffConfigurationError || (isGroupBasedLeague && groupConfigurationError) ? '—' : qualifyingTeamCount }}</div>
             </div>
             <div class="col-6 col-lg-3">
               <div class="text-muted small">League Matches</div>
-              <div class="fs-4 fw-semibold">{{ totalLeagueMatches ?? '—' }}</div>
+              <div class="fs-4 fw-semibold">{{ isGroupBasedLeague && groupConfigurationError ? '—' : (totalLeagueMatches ?? '—') }}</div>
             </div>
             <div class="col-6 col-lg-3">
-              <div class="text-muted small">Playoff Matches</div>
-              <div class="fs-4 fw-semibold">{{ totalPlayoffMatches }}</div>
+              <div class="text-muted small">{{ isGroupBasedLeague ? 'Knockout Matches' : 'Playoff Matches' }}</div>
+              <div class="fs-4 fw-semibold">{{ playoffConfigurationError || (isGroupBasedLeague && groupConfigurationError) ? '—' : totalPlayoffMatches }}</div>
             </div>
             <div class="col-6 col-lg-3">
               <div class="text-muted small">Total Matches</div>
-              <div class="fs-4 fw-semibold">{{ totalMatches ?? '—' }}</div>
+              <div class="fs-4 fw-semibold">{{ playoffConfigurationError || (isGroupBasedLeague && groupConfigurationError) ? '—' : (totalMatches ?? '—') }}</div>
             </div>
           </div>
-          <div class="form-text">Preview only. Calendar capacity, rest periods and daily match limits are validated during generation.</div>
+          <div class="form-text">Estimated match counts only. This summary does not verify calendar capacity, rest periods or daily match limits.</div>
         </div>
 
         @if (playoffFormat === 'NONE') {
           <div class="text-muted small mt-3"><i class="bi bi-info-circle me-2"></i>Only league matches will be generated.</div>
+        } @else if (isGroupBasedLeague) {
+          @if (knockoutStageBreakdown.length > 0 && !groupConfigurationError && !groupQualificationError) {
+            <div class="knockout-stage-breakdown playoff-preview mt-4">
+              <h6 class="mb-3"><i class="bi bi-diagram-3 me-2"></i>Knockout Stage Breakdown</h6>
+              <div class="row g-3">
+                @for (stage of knockoutStageBreakdown; track stage.matchStage) {
+                  <div class="col-6 col-lg-3">
+                    <div class="playoff-match-card border rounded p-3 h-100"
+                         [class.playoff-final]="stage.matchStage === 'FINAL'">
+                      <div class="fw-semibold">{{ stage.stageLabel }}</div>
+                      <div class="fs-4 fw-semibold">{{ stage.matchCount }}</div>
+                      <div class="small text-muted">{{ stage.matchCount === 1 ? 'Match' : 'Matches' }}</div>
+                    </div>
+                  </div>
+                }
+              </div>
+              <div class="form-text mt-3">Estimated knockout match counts only. Participant mapping and fixture simulation are not yet available.</div>
+            </div>
+          } @else {
+            <div class="text-muted small mt-3">Select a valid group configuration and qualifiers per group to view the knockout stages.</div>
+          }
         } @else if (playoffPreview.length > 0) {
           <div class="playoff-preview mt-4">
             <h6 class="mb-3"><i class="bi bi-diagram-3 me-2"></i>Playoff Structure Preview</h6>
@@ -552,6 +764,79 @@
           <div class="text-muted small mt-3">Complete a valid league and playoff configuration to view the playoff structure.</div>
         }
       </div>
+
+      <!-- =====================================
+           KNOCKOUT MAPPING CONFIGURATION
+      ====================================== -->
+      @if (isKnockoutMappingRequired) {
+        <div class="knockout-mapping-configuration mb-4">
+          <h5 class="mb-3">
+            <i class="bi bi-diagram-3 me-2"></i>
+            Knockout Mapping Configuration
+          </h5>
+          <div class="row g-4">
+            <div class="col-md-6">
+              <label for="knockoutMappingMethod" class="form-label">
+                Mapping Method <span class="text-danger">*</span>
+              </label>
+              <select id="knockoutMappingMethod" class="form-select"
+                      formControlName="knockoutMappingMethod">
+                @for (option of knockoutMappingMethods; track option.value) {
+                  <option [ngValue]="option.value">{{ option.label }}</option>
+                }
+              </select>
+              <div class="form-text">
+                @if (f.knockoutMappingMethod.value === 'MANUAL') {
+                  Administrator selects the qualifying group-rank pairings.
+                } @else {
+                  Pairings will be determined by the random mapping engine.
+                }
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label for="knockoutMappingTiming" class="form-label">
+                Mapping Timing <span class="text-danger">*</span>
+              </label>
+              <select id="knockoutMappingTiming" class="form-select"
+                      formControlName="knockoutMappingTiming">
+                @for (option of knockoutMappingTimings; track option.value) {
+                  <option [ngValue]="option.value">{{ option.label }}</option>
+                }
+              </select>
+              <div class="form-text">
+                @if (f.knockoutMappingTiming.value === 'BEFORE_LEAGUE') {
+                  Plan group-rank pairings before league matches begin.
+                } @else {
+                  Plan pairings after the league stage is completed.
+                }
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input id="avoidSameGroupInFirstRound" type="checkbox"
+                       class="form-check-input" role="switch"
+                       formControlName="avoidSameGroupInFirstRound">
+                <label for="avoidSameGroupInFirstRound" class="form-check-label">
+                  Avoid same-group opponents in the first knockout round
+                </label>
+              </div>
+              <div class="form-text">
+                Prefer cross-group pairings where feasible when enabled.
+              </div>
+            </div>
+          </div>
+          @if (knockoutConfigurationError) {
+            <div class="alert alert-warning mt-3 mb-0" role="alert">
+              <i class="bi bi-exclamation-triangle me-2"></i>{{ knockoutConfigurationError }}
+            </div>
+          }
+          <div class="alert alert-info mt-3 mb-0">
+            <i class="bi bi-info-circle me-2"></i>
+            These settings define the mapping policy only. Actual knockout pairings
+            will be configured when the knockout mapping engine is available.
+          </div>
+        </div>
+      }
 
       <!-- =====================================
 
@@ -1354,93 +1639,169 @@
       </div>
 
       <!-- =====================================
+           STAGE-SPECIFIC REST CONFIGURATION
+      ====================================== -->
+      @if (isStageRestApplicable) {
+        <section class="stage-rest-configuration mb-4">
+          <h5 class="mb-3">
+            <i class="bi bi-clock-history me-2"></i>
+            Stage-Specific Rest Configuration
+          </h5>
+          <div class="border rounded p-3">
+            <div class="form-check form-switch">
+              <input type="checkbox" class="form-check-input"
+                     id="stageSpecificRestEnabled"
+                     formControlName="stageSpecificRestEnabled">
+              <label class="form-check-label fw-semibold" for="stageSpecificRestEnabled">
+                Enable stage-specific rest
+              </label>
+            </div>
+            <div class="form-text">
+              Optional additional rest requirements for knockout stages.
+              Common minimum rest remains applicable.
+              Turning this off clears the optional rest values.
+            </div>
+            @if (f.stageSpecificRestEnabled.value) {
+              <div class="row g-3 mt-1">
+                <div class="col-md-6">
+                  <label class="form-label" for="leagueToKnockoutGapMinutes">
+                    League-to-Knockout Gap (Minutes)
+                  </label>
+                  <input type="number" class="form-control"
+                         id="leagueToKnockoutGapMinutes" min="0" max="2147483647" step="1"
+                         formControlName="leagueToKnockoutGapMinutes"
+                         placeholder="Optional"
+                         [class.is-invalid]="f.leagueToKnockoutGapMinutes.invalid">
+                  <div class="form-text">Minimum gap between the end of the league and the first knockout match.</div>
+                </div>
+              </div>
+              <h6 class="mt-4 mb-3">Minimum Rest by Knockout Stage (Minutes)</h6>
+              <div class="row g-3" formArrayName="stageRestConfigs">
+                @for (row of stageRestControls.controls; track row; let i = $index) {
+                  <div class="col-md-6" [formGroupName]="i">
+                    <label class="form-label" [for]="'stage-rest-' + row.controls.matchStage.value">
+                      @for (stage of knockoutRestStages; track stage.value) {
+                        @if (stage.value === row.controls.matchStage.value) {
+                          {{ stage.label }}
+                        }
+                      }
+                    </label>
+                    <input type="number" class="form-control"
+                           [id]="'stage-rest-' + row.controls.matchStage.value"
+                           min="0" max="2147483647" step="1"
+                           formControlName="minimumRestMinutes" placeholder="Optional"
+                           [class.is-invalid]="row.controls.minimumRestMinutes.invalid">
+                    @if (row.controls.minimumRestMinutes.invalid) {
+                      <div class="invalid-feedback">Enter a non-negative whole number up to 2147483647.</div>
+                    }
+                  </div>
+                }
+              </div>
+              <div class="form-text mt-3">
+                Leave a field blank to use the common rest requirement. Zero adds no extra rest.
+                Stage-specific rest is intended to use the greater of the common and stage minimums.
+              </div>
+              @if (stageRestConfigurationError) {
+                <div class="alert alert-warning mt-3 mb-0" role="alert">
+                  {{ stageRestConfigurationError }}
+                </div>
+              }
+              @if (hasUnsupportedStageRest) {
+                <div class="alert alert-info mt-3 mb-0" role="status">
+                  Positive stage-specific rest or league-to-knockout gaps can be saved as draft configuration only.
+                  Fixture simulation and generation for these settings are not yet supported.
+                </div>
+              }
+            }
+          </div>
+        </section>
+      }
+
+      <!-- =====================================
 
            FORM ACTIONS
 
       ====================================== -->
 
-      @if (previewErrorMessage) {
-        <div class="alert alert-danger" role="alert">{{ previewErrorMessage }}</div>
-      }
-      @if (previewResponse; as preview) {
-        <div class="schedule-preview-status alert" role="status"
-             [class.alert-success]="preview.readyToCreate"
-             [class.alert-warning]="!preview.readyToCreate">
-          <strong>{{ preview.previewStatus }}</strong>
-          <div>{{ preview.message }}</div>
-          <div>{{ preview.totalAllocatedMatches }} / {{ preview.totalMatches }} matches allocated</div>
-          <div>{{ preview.recommendations.length }} recommendations available</div>
-          @for (error of preview.errors; track $index) {
-            <div>{{ error }}</div>
-          }
+      @if (isConfigurationOnlyCreation) {
+        <div class="draft-configuration-notice alert alert-info" role="status">
+          <h6 class="alert-heading">Draft Configuration Only</h6>
+          <div>{{ configurationOnlyReason }}</div>
+          <div class="small mt-2">
+            Save the configuration without fixture simulation. Calendar capacity and
+            scheduling fairness have not been verified by Smart Schedule Preview.
+          </div>
         </div>
+      } @else {
+        @if (previewErrorMessage) {
+          <div class="alert alert-danger" role="alert">{{ previewErrorMessage }}</div>
+        }
+        @if (previewResponse; as preview) {
+          <div class="schedule-preview-status alert" role="status"
+               [class.alert-success]="preview.readyToCreate"
+               [class.alert-warning]="!preview.readyToCreate">
+            <strong>{{ preview.previewStatus }}</strong>
+            <div>{{ preview.message }}</div>
+            <div>{{ preview.totalAllocatedMatches }} / {{ preview.totalMatches }} matches allocated</div>
+            <div>{{ preview.recommendations.length }} recommendations available</div>
+            @for (error of preview.errors; track $index) {
+              <div>{{ error }}</div>
+            }
+          </div>
 
-        <!-- SMART SCHEDULE PREVIEW ANALYSIS -->
-        <app-match-schedule-preview
-          [previewResponse]="preview">
-        </app-match-schedule-preview>
+          <!-- SMART SCHEDULE PREVIEW ANALYSIS -->
+          <app-match-schedule-preview
+            [previewResponse]="preview">
+          </app-match-schedule-preview>
+        }
       }
 
-      <div class="d-flex justify-content-end gap-2 mt-4">
-
-        <a
-
-          routerLink="/match-schedules"
-
-          class="btn btn-outline-secondary">
-
+      <div class="schedule-form-actions d-flex flex-wrap justify-content-end gap-2 mt-4">
+        <a routerLink="/match-schedules" class="btn btn-outline-secondary">
           Cancel
-
         </a>
 
-        @if (previewLoading || (canPreviewSchedule && !canCreateSchedule && !saving)) {
-        <button type="button" class="btn btn-outline-primary"
-                (click)="previewSchedule()"
-                [disabled]="previewLoading || saving || loadingTournaments || loadingTournamentTeams">
-          @if (previewLoading) {
-            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-            Generating Preview...
-          } @else {
-            <i class="bi bi-eye me-2"></i>Preview Schedule
-          }
-        </button>
-        }
-
-        @if (canCreateSchedule || saving) {
-        <button
-
-            type="submit"
-
-            class="btn btn-primary"
-
-            [disabled]="saving || !canCreateSchedule">
-
+        @if (isConfigurationOnlyCreation) {
+          <button type="submit" class="btn btn-primary"
+                  [disabled]="saving || !canCreateSchedule">
             @if (saving) {
-
-                <span
-
-                class="spinner-border spinner-border-sm me-2"
-
-                role="status"
-
-                aria-hidden="true">
-
-                </span>
-
-                Saving Schedule...
-
+              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+              Saving Draft Configuration...
             } @else {
-
-                <i class="bi bi-check-circle me-2"></i>
-
-                Create Match Schedule
-
+              <i class="bi bi-save me-2"></i>Save Draft Configuration
             }
-
+          </button>
+        } @else {
+          @if (!canCreateSchedule && !saving) {
+            <button type="button" class="btn btn-outline-primary"
+                    (click)="previewSchedule()"
+                    [disabled]="previewLoading || saving || !canPreviewSchedule">
+              @if (previewLoading) {
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                Generating Preview...
+              } @else {
+                <i class="bi bi-eye me-2"></i>Preview Schedule
+              }
             </button>
+          }
+          @if (canCreateSchedule || saving) {
+            <button type="submit" class="btn btn-primary"
+                    [disabled]="saving || !canCreateSchedule">
+              @if (saving) {
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                Saving Schedule...
+              } @else {
+                <i class="bi bi-check-circle me-2"></i>Create Match Schedule
+              }
+            </button>
+          }
         }
-
       </div>
+      @if (!canValidateConfiguration && !saving && !previewLoading) {
+        <div class="form-text text-end mt-2" role="status">
+          Complete all required configuration fields and resolve validation errors to continue.
+        </div>
+      }
 
     </form>
 

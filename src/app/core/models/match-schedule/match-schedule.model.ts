@@ -1,3 +1,9 @@
+import type {
+  CompetitionFormat,
+  QualificationMethod,
+  MatchScheduleKnockoutConfigResponse,
+  MatchScheduleStageRestConfigResponse
+} from './match-schedule-configuration.model';
 
 export type MatchScheduleStatus =
   | 'DRAFT'
@@ -28,7 +34,8 @@ export type PlayoffFormat =
   | 'TOP_2_FINAL'
   | 'TOP_3_PLAYOFF'
   | 'TOP_4_SEMIFINAL'
-  | 'TOP_4_PLAYOFF';
+  | 'TOP_4_PLAYOFF'
+  | 'SINGLE_ELIMINATION';
 
 // ==========================================
 // MATCH STAGE
@@ -73,6 +80,24 @@ export interface MatchScheduleResponse {
   opponentsToSkip: number;
   playoffFormat: PlayoffFormat;
   qualifyingTeamCount: number;
+
+  // Competition and group configuration
+  competitionFormat: CompetitionFormat;
+  groupConfigurationId: string | null;
+  groupConfigurationName: string | null;
+  groupConfigurationVersion: number | null;
+
+  // Qualification configuration
+  qualificationMethod: QualificationMethod | null;
+  qualifiersPerGroup: number | null;
+
+  // Knockout mapping configuration
+  knockoutConfig: MatchScheduleKnockoutConfigResponse | null;
+
+  // Stage-specific rest configuration
+  stageSpecificRestEnabled: boolean;
+  leagueToKnockoutGapMinutes: number | null;
+  stageRestConfigs: MatchScheduleStageRestConfigResponse[];
 
   // Tournament dates
   startDate: string;
