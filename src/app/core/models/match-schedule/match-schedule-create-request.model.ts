@@ -1,9 +1,15 @@
-
 import {
   DayOfWeek,
   SchedulingType,
   PlayoffFormat
 } from './match-schedule.model';
+
+import type {
+  CompetitionFormat,
+  QualificationMethod,
+  MatchScheduleKnockoutConfigRequest,
+  MatchScheduleStageRestConfigRequest
+} from './match-schedule-configuration.model';
 
 export interface MatchScheduleCreateRequest {
 
@@ -17,6 +23,23 @@ export interface MatchScheduleCreateRequest {
   opponentsToSkip: number;
   playoffFormat: PlayoffFormat;
   qualifyingTeamCount: number;
+
+  // Competition and group configuration
+  competitionFormat?: CompetitionFormat;
+  groupConfigurationId?: string | null;
+  groupConfigurationVersion?: number | null;
+
+  // Qualification configuration
+  qualificationMethod?: QualificationMethod | null;
+  qualifiersPerGroup?: number | null;
+
+  // Knockout mapping configuration
+  knockoutConfig?: MatchScheduleKnockoutConfigRequest | null;
+
+  // Stage-specific rest configuration
+  stageSpecificRestEnabled?: boolean;
+  leagueToKnockoutGapMinutes?: number | null;
+  stageRestConfigs?: MatchScheduleStageRestConfigRequest[];
 
   // Tournament dates
   startDate: string;

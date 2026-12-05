@@ -133,12 +133,14 @@ export class MatchScheduleDetails implements OnInit {
 
       TOP_4_SEMIFINAL: 'Top 4 — Semifinals',
 
-      TOP_4_PLAYOFF: 'Top 4 — IPL Style'
+      TOP_4_PLAYOFF: 'Top 4 — IPL Style',
+
+      SINGLE_ELIMINATION: 'Single Elimination'
 
     };
 
   private readonly playoffMatchCounts:
-    Record<PlayoffFormat, number> = {
+    Record<Exclude<PlayoffFormat, 'SINGLE_ELIMINATION'>, number> = {
 
       NONE: 0,
 
@@ -326,7 +328,17 @@ export class MatchScheduleDetails implements OnInit {
 
   get expectedPlayoffMatches(): number {
 
-    return this.playoffMatchCounts[this.playoffFormat] ?? 0;
+    const format = this.playoffFormat;
+
+    if (format === 'SINGLE_ELIMINATION') {
+      const count = this.qualifyingTeamCount;
+
+      return [2, 4, 8, 16, 32].includes(count)
+        ? count - 1
+        : 0;
+    }
+
+    return this.playoffMatchCounts[format] ?? 0;
 
   }
 

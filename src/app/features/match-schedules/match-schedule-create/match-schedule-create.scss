@@ -378,3 +378,560 @@
   overflow-wrap: anywhere;
   strong { display: block; margin-bottom: 6px; }
 }
+
+
+// =====================================
+// COMPETITION FORMAT CONFIGURATION
+// =====================================
+.competition-format-configuration {
+  min-width: 0;
+
+  > legend {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--schedule-heading);
+    font-size: 1.08rem;
+    font-weight: 700;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--schedule-border);
+
+    > .bi {
+      display: inline-grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+      border-radius: 11px;
+      background: #eef2ff;
+      color: var(--schedule-primary);
+      margin-right: 0 !important;
+    }
+  }
+
+  > .row > div { min-width: 0; }
+}
+
+.competition-format-card {
+  cursor: pointer;
+  background: #fff;
+  border: 2px solid var(--schedule-border) !important;
+  border-radius: 14px !important;
+  padding: 18px !important;
+  overflow-wrap: anywhere;
+  transition: border-color .18s ease, background-color .18s ease,
+              box-shadow .18s ease;
+
+  > .d-flex {
+    flex-wrap: wrap;
+    > .bi { color: var(--schedule-primary); }
+    > .fw-semibold { color: var(--schedule-heading); }
+    > .form-check-input { flex-shrink: 0; }
+  }
+
+  > .small:last-child {
+    border-top: 1px solid var(--schedule-border);
+    padding-top: 10px;
+    font-weight: 500;
+  }
+
+  &:hover {
+    border-color: #a5b4fc !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, .06);
+  }
+
+  &.border-primary {
+    border-color: var(--schedule-primary) !important;
+    background: #eef2ff !important;
+    > .d-flex > .fw-semibold { color: #3730a3; }
+    > .small:last-child { color: #4338ca; }
+  }
+
+  &:focus-within {
+    outline: 2px solid #818cf8;
+    outline-offset: 3px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .competition-format-card { padding: 14px !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .competition-format-card { transition: none; }
+}
+
+
+// =====================================
+// TOURNAMENT GROUP CONFIGURATION
+// =====================================
+.tournament-group-configuration {
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  .group-configuration-panel {
+    padding: 24px !important;
+    border: 1px solid #dbe3f4 !important;
+    border-radius: 16px !important;
+    background: linear-gradient(145deg, #fff, #f8fafc);
+  }
+
+  .group-refresh-control > .btn { width: 100%; }
+
+  .group-configuration-details {
+    border-color: var(--schedule-border) !important;
+    > .d-flex > div { min-width: 0; }
+    h6 { color: var(--schedule-heading); font-weight: 700; }
+    .badge { padding: 5px 9px; font-size: .72rem; vertical-align: middle; }
+  }
+
+  .group-configuration-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+    --bs-gutter-x: 0;
+    --bs-gutter-y: 0;
+
+    > div {
+      --group-stat-color: #4f46e5;
+      width: auto;
+      max-width: none;
+      min-width: 0;
+      margin: 0;
+      padding: 16px;
+      border: 1px solid var(--schedule-border);
+      border-top: 3px solid var(--group-stat-color);
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, .04);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      &:nth-child(2) { --group-stat-color: #2563eb; }
+      &:nth-child(3) { --group-stat-color: #047857; }
+      &:nth-child(4) { --group-stat-color: #64748b; }
+      > .small { font-weight: 600; }
+      > .fs-4 {
+        color: var(--group-stat-color);
+        font-variant-numeric: tabular-nums;
+        margin-top: auto;
+      }
+    }
+  }
+
+  .group-configuration-cards > div { min-width: 0; }
+
+  .group-configuration-card {
+    background: #fff !important;
+    border: 1px solid #dbe3f4 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, .04);
+    > .fw-semibold { color: var(--schedule-heading); margin-bottom: 8px; }
+    > .small:last-child { color: #4338ca; margin-top: 4px; }
+  }
+}
+
+@media (max-width: 991.98px) {
+  .tournament-group-configuration .group-configuration-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 575.98px) {
+  .tournament-group-configuration {
+    .group-configuration-panel { padding: 14px !important; }
+    .group-configuration-stats { gap: 8px; > div { padding: 12px; } }
+    .group-configuration-card { padding: 12px !important; }
+  }
+}
+
+@media (max-width: 360px) {
+  .tournament-group-configuration {
+    .group-configuration-stats { grid-template-columns: 1fr; }
+    .group-configuration-cards > div { width: 100%; }
+  }
+}
+
+
+// =====================================
+// LEAGUE AND PLAYOFF CONFIGURATION
+// =====================================
+.league-scheduling-configuration {
+  padding: 24px;
+  margin: 0;
+  border: 1px solid #dbe3f4;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fff, #f8fafc);
+  --bs-gutter-x: 1.5rem;
+  --bs-gutter-y: 1.5rem;
+
+  > div { min-width: 0; }
+  > .col-md-6 { margin-top: 0; }
+  .form-text { overflow-wrap: anywhere; }
+}
+
+.playoff-configuration {
+  > .row > div { min-width: 0; }
+  .form-text { overflow-wrap: anywhere; }
+  #qualifyingTeamCount[readonly] { font-variant-numeric: tabular-nums; }
+}
+
+.knockout-stage-breakdown {
+  > .row > div { min-width: 0; }
+
+  .playoff-match-card {
+    border-top: 3px solid var(--schedule-primary) !important;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-wrap: anywhere;
+
+    > .fw-semibold { color: var(--schedule-heading); }
+    > .fs-4 {
+      color: var(--schedule-primary);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.85rem !important;
+      margin-top: auto;
+    }
+    &.playoff-final {
+      border-top-color: #b58a30 !important;
+      > .fw-semibold { color: #854d0e; }
+    }
+  }
+}
+
+@media (max-width: 767.98px) {
+  .league-scheduling-configuration > .col-md-6 + .col-md-6 {
+    margin-top: 1.5rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .league-scheduling-configuration { padding: 14px; --bs-gutter-x: 0; }
+  .knockout-stage-breakdown .playoff-match-card > .fs-4 {
+    font-size: 1.5rem !important;
+  }
+}
+
+@media (max-width: 360px) {
+  .knockout-stage-breakdown > .row > div { width: 100%; }
+}
+
+
+// =====================================
+// KNOCKOUT MAPPING CONFIGURATION
+// =====================================
+.knockout-mapping-configuration {
+  padding: 24px;
+  border: 1px solid #dbe3f4;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fff, #f8fafc);
+  min-width: 0;
+
+  > .row > div { min-width: 0; }
+
+  .form-text {
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  // Cross-group pairing preference
+  > .row > .col-12 {
+    > .form-switch {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px;
+      margin-bottom: 0;
+      border: 1px solid #c7d2fe;
+      border-radius: 12px;
+      background: #eef2ff;
+
+      > .form-check-input {
+        float: none;
+        flex-shrink: 0;
+        margin: .2rem 0 0;
+        &:focus-visible {
+          outline: 2px solid var(--schedule-primary);
+          outline-offset: 3px;
+        }
+      }
+
+      > .form-check-label {
+        min-width: 0;
+        font-weight: 600;
+        color: #3730a3;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    > .form-text { margin-top: 8px; }
+  }
+
+  > .alert-info {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1e40af;
+  }
+
+  > .alert { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 575.98px) {
+  .knockout-mapping-configuration {
+    padding: 14px;
+    > .row > .col-12 > .form-switch { padding: 12px; }
+  }
+}
+
+
+// =====================================
+// STAGE-SPECIFIC REST CONFIGURATION
+// =====================================
+.stage-rest-configuration {
+  min-width: 0;
+
+  > .border.rounded.p-3 {
+    padding: 24px !important;
+    border: 1px solid #dbe3f4 !important;
+    border-radius: 16px !important;
+    background: linear-gradient(145deg, #fff, #f8fafc);
+
+    > .form-switch {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px;
+      border: 1px solid #c7d2fe;
+      border-radius: 12px;
+      background: #eef2ff;
+
+      > .form-check-input {
+        float: none;
+        flex-shrink: 0;
+        margin: .2rem 0 0;
+        &:focus-visible {
+          outline: 2px solid var(--schedule-primary);
+          outline-offset: 3px;
+        }
+      }
+      > .form-check-label {
+        min-width: 0;
+        color: #3730a3;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    > .form-text { margin-top: 8px; }
+    > .row > div { min-width: 0; }
+    > h6 {
+      color: var(--schedule-heading);
+      font-weight: 700;
+      padding-top: 16px;
+      border-top: 1px solid var(--schedule-border);
+    }
+
+    // Dynamic stage fields retain Bootstrap column gutters.
+    > [formArrayName="stageRestConfigs"] > div {
+      > .form-label { overflow-wrap: anywhere; }
+    }
+
+    input[type="number"] { font-variant-numeric: tabular-nums; }
+    .form-text, .alert, .invalid-feedback {
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+    > .alert-info {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1e40af;
+    }
+  }
+}
+
+@media (max-width: 575.98px) {
+  .stage-rest-configuration > .border.rounded.p-3 {
+    padding: 14px !important;
+    > .form-switch { padding: 12px; }
+  }
+}
+
+
+// =====================================
+// DYNAMIC SCHEDULE SUMMARY
+// =====================================
+.content-card .league-scheduling-configuration > .col-12 > .border.rounded.p-3.bg-light {
+  min-width: 0;
+
+  > .table-responsive {
+    max-width: 100%;
+    overflow-x: auto;
+    background: #fff;
+    border: 1px solid var(--schedule-border);
+    border-radius: 12px;
+
+    > .table {
+      min-width: 420px;
+      --bs-table-bg: #fff;
+      --bs-table-color: #334155;
+      --bs-table-border-color: var(--schedule-border);
+      font-size: .85rem;
+
+      th, td { padding: 12px 14px; }
+      thead th {
+        background: #eef2ff;
+        color: #3730a3;
+        font-weight: 600;
+        vertical-align: middle;
+      }
+      tbody th {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+        min-width: 100px;
+      }
+      tr > :not(:first-child) {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      tbody td:last-child { color: #047857; font-weight: 700; }
+      tbody tr:last-child > * { border-bottom: 0; }
+    }
+  }
+
+  // The unequal-group explanation remains informational, not an error.
+  > .small.text-muted.mt-3 {
+    padding: 10px 12px;
+    border-left: 3px solid #818cf8;
+    border-radius: 6px;
+    background: #fff;
+    line-height: 1.6;
+  }
+}
+
+// Keep existing summary colors and accommodate text values such as Varies.
+.content-card .league-scheduling-configuration > .col-12 > .border.rounded.p-3.bg-light,
+.playoff-summary {
+  > .row > div {
+    .text-muted { overflow-wrap: anywhere; }
+    .fs-4 { max-width: 100%; overflow-wrap: anywhere; }
+  }
+  > .form-text, > .small { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 575.98px) {
+  .content-card .league-scheduling-configuration > .col-12 > .border.rounded.p-3.bg-light {
+    > .row > div .fs-4 {
+      font-size: 1.5rem !important;
+      padding: 4px 8px;
+    }
+    > .table-responsive > .table {
+      th, td { padding: 9px 10px; }
+    }
+  }
+}
+
+
+// =====================================
+// PREVIEW AND CREATION ACTIONS
+// =====================================
+.draft-configuration-notice {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-left: 4px solid #2563eb;
+  border-radius: 12px;
+  padding: 18px 20px;
+  color: #1e40af;
+  overflow-wrap: anywhere;
+
+  .alert-heading {
+    font-size: 1rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .small { line-height: 1.6; }
+}
+
+.schedule-form-actions {
+  > .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 120px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+
+    > .bi, > .spinner-border { flex-shrink: 0; }
+    &:disabled { opacity: .65; box-shadow: none; }
+  }
+
+  > .btn-primary, > .btn-outline-primary { min-width: 190px; }
+  + .form-text { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 575.98px) {
+  .draft-configuration-notice { padding: 14px; }
+  .schedule-form-actions {
+    > .btn { min-width: 0; flex: 1 1 100%; }
+    + .form-text { text-align: start !important; }
+  }
+}
+
+
+// =====================================
+// RESPONSIVE LAYOUT AND VISUAL CONSISTENCY
+// =====================================
+:host {
+  min-width: 0;
+}
+
+.match-schedules-container,
+.content-card,
+.content-card form,
+.competition-format-configuration {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.content-card {
+  .row > *, .d-flex > * { min-width: 0; }
+  .form-control, .form-select { max-width: 100%; }
+  h5, h6, legend, .form-label, .form-text,
+  .invalid-feedback, .alert { overflow-wrap: anywhere; }
+  .table-responsive { max-width: 100%; overflow-x: auto; }
+}
+
+@media (max-width: 767.98px) {
+  .match-schedules-container > .d-flex:first-child > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .content-card form > .row.mb-4 { margin-bottom: 24px !important; }
+  .tournament-group-configuration .group-configuration-details > .d-flex {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .match-schedules-container > .d-flex:first-child > .btn {
+    width: 100%;
+    white-space: normal;
+  }
+  .content-card {
+    h5 { font-size: 1rem; gap: 8px; }
+    h5 > .bi { width: 34px; height: 34px; }
+    .form-control, .form-select { font-size: 1rem; }
+  }
+  .tournament-group-configuration .group-configuration-details > .d-flex > .btn {
+    width: 100%;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 360px) {
+  .match-schedules-container { padding: 8px; }
+  .content-card { padding: 12px; }
+}
