@@ -196,6 +196,13 @@
     }
 
     <!-- 5B. CONFIGURATION VALIDATION AND REOPEN -->
+    @if (requiresRefresh && validationErrorMessage) {
+      <div class="alert alert-warning" role="alert">
+        Configuration state requires verification before further changes.
+        <button type="button" class="btn btn-sm btn-outline-secondary ms-2"
+                [disabled]="isLoading || isMutating" (click)="refreshConfiguration()">Refresh</button>
+      </div>
+    }
     <section class="configuration-validation-section mb-4">
       <app-configuration-validation
         [configuration]="config"

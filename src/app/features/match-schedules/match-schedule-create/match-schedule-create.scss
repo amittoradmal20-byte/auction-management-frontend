@@ -935,3 +935,28 @@
   .match-schedules-container { padding: 8px; }
   .content-card { padding: 12px; }
 }
+
+// =====================================
+// VERIFIED GROUP ALLOCATION AND SUBMISSION STATE
+// =====================================
+.schedule-editing-fields {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  &[inert] { opacity: .75; }
+}
+.group-allocation-progress .progress { height: 8px; }
+.group-team-list {
+  border-top: 1px solid var(--schedule-border);
+  padding-top: 8px;
+  li {
+    display: flex;
+    align-items: baseline;
+    padding: 4px 0;
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+    .bi { flex-shrink: 0; }
+  }
+}

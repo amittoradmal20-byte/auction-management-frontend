@@ -6,7 +6,9 @@ import {
   HttpResponse
 } from '@angular/common/http';
 
-import { Observable, throwError } from 'rxjs';
+import { Observable, defer, map, throwError, throwIfEmpty } from 'rxjs';
+
+import { SafeIntegerUtil } from '../../shared/utils/safe-integer.util';
 
 import { API_CONFIG } from '../config/api.config';
 
@@ -72,14 +74,25 @@ export class MatchScheduleService {
     request: MatchScheduleCreateRequest
   ): Observable<MatchScheduleResponse> {
 
-    const versionError = this.validateGroupConfigurationVersion(request);
-    if (versionError) {
-      return throwError(() => new Error(versionError));
+    const error = this.validateRequest(request, true);
+    if (error) {
+      return throwError(() => new Error(error));
     }
 
-    return this.http.post<MatchScheduleResponse>(
+    // Capture a detached snapshot before the HTTP subscription.
+    const snapshot = structuredClone(request);
+
+    return defer(() => this.http.post<MatchScheduleResponse>(
       this.apiUrl,
-      request
+      snapshot
+    )).pipe(
+      throwIfEmpty(() => new Error('Empty creation response. Verify existing schedules.')),
+      map(response => {
+        if (!this.matchesCreationResponse(response, snapshot)) {
+          throw new Error('Unexpected creation response. Verify existing schedules before retrying.');
+        }
+        return response;
+      })
     );
   }
 
@@ -169,14 +182,25 @@ export class MatchScheduleService {
     request: MatchScheduleCreateRequest
   ): Observable<MatchSchedulePreviewResponse> {
 
-    const versionError = this.validateGroupConfigurationVersion(request);
-    if (versionError) {
-      return throwError(() => new Error(versionError));
+    const error = this.validateRequest(request, false);
+    if (error) {
+      return throwError(() => new Error(error));
     }
 
-    return this.http.post<MatchSchedulePreviewResponse>(
+    const snapshot = structuredClone(request);
+
+    return defer(() => this.http.post<MatchSchedulePreviewResponse>(
       `${this.apiUrl}/preview`,
-      request
+      snapshot
+    )).pipe(
+      throwIfEmpty(() => new Error('Empty schedule preview response.')),
+      map(response => {
+        if (!response || typeof response !== 'object' ||
+            typeof response.previewSuccessful !== 'boolean') {
+          throw new Error('Invalid schedule preview response.');
+        }
+        return response;
+      })
     );
   }
   // =====================================
@@ -195,19 +219,96 @@ export class MatchScheduleService {
   // =====================================
 
   private validateGroupConfigurationVersion(
-    request: MatchScheduleCreateRequest
+    request: MatchScheduleCreateRequest,
+    creating: boolean
   ): string | null {
 
     if (request.competitionFormat !== 'GROUP_BASED_LEAGUE') {
       return null;
     }
 
+    if (typeof request.groupConfigurationId !== 'string' ||
+        !request.groupConfigurationId.trim()) {
+      return 'Group configuration ID is required.';
+    }
+
     const version = request.groupConfigurationVersion;
 
-    if (version == null || !Number.isSafeInteger(version) || version < 0) {
-      return 'Group configuration version must be a non-negative safe integer.';
+    if (!SafeIntegerUtil.isValidVersion(version) ||
+        (creating && !SafeIntegerUtil.isValidVersion(version + 1))) {
+      return 'Group configuration version must be a non-negative safe integer with room for the locking update.';
     }
 
     return null;
+  }
+
+  // =====================================
+  // 11. REQUEST VALIDATION
+  // =====================================
+
+  private validateRequest(
+    request: MatchScheduleCreateRequest,
+    creating: boolean
+  ): string | null {
+    if (!request || typeof request !== 'object') {
+      return 'Schedule request is required.';
+    }
+
+    if (typeof request.tournamentId !== 'string' || !request.tournamentId.trim() ||
+        typeof request.name !== 'string' || !request.name.trim()) {
+      return 'Tournament ID and schedule name are required.';
+    }
+
+    if (request.competitionFormat !== undefined &&
+        request.competitionFormat !== 'STANDARD_LEAGUE' &&
+        request.competitionFormat !== 'GROUP_BASED_LEAGUE') {
+      return 'Unsupported competition format.';
+    }
+
+    if (request.randomSeed != null &&
+        !SafeIntegerUtil.isValidRandomSeed(request.randomSeed)) {
+      return 'Random seed must be a safe integer.';
+    }
+
+    return this.validateGroupConfigurationVersion(request, creating);
+  }
+
+  // =====================================
+  // 12. CREATION RESPONSE VALIDATION
+  // =====================================
+
+  private matchesCreationResponse(
+    response: MatchScheduleResponse,
+    request: MatchScheduleCreateRequest
+  ): boolean {
+    const format = request.competitionFormat ?? 'STANDARD_LEAGUE';
+
+    if (!response || typeof response.id !== 'string' || !response.id.trim() ||
+        response.tournamentId !== request.tournamentId ||
+        response.name !== request.name || response.status !== 'DRAFT' ||
+        response.competitionFormat !== format ||
+        response.leagueFormat !== request.leagueFormat ||
+        response.playoffFormat !== request.playoffFormat ||
+        response.schedulingType !== request.schedulingType) {
+      return false;
+    }
+
+    // An explicit seed must round-trip exactly. When omitted, the backend
+    // currently generates a Java Long that may exceed JS safe integer range.
+    // Do not reject a committed schedule solely for that generated value.
+    if (request.randomSeed != null && response.randomSeed !== request.randomSeed) {
+      return false;
+    }
+
+    if (format === 'GROUP_BASED_LEAGUE') {
+      const version = request.groupConfigurationVersion;
+      // The UI selects READY configurations; creation locks and flushes them.
+      return SafeIntegerUtil.isValidVersion(version) &&
+        response.groupConfigurationId === request.groupConfigurationId &&
+        response.groupConfigurationVersion === version + 1;
+    }
+
+    return response.groupConfigurationId == null &&
+      response.groupConfigurationVersion == null;
   }
 }

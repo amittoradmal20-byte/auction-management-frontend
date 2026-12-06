@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, throwError, map } from 'rxjs';
+import { Observable, throwError, map, defer, throwIfEmpty } from 'rxjs';
 
 import { SafeIntegerUtil } from '../../shared/utils/safe-integer.util';
 
@@ -371,13 +371,50 @@ export class TournamentGroupService {
     request: TournamentGroupVersionRequest
   ): Observable<TournamentGroupValidationResponse> {
 
-    if (!SafeIntegerUtil.isValidVersion(request.expectedVersion)) {
+    if (typeof configurationId !== 'string' || !configurationId.trim()) {
+      return throwError(() => new Error('Configuration ID is required.'));
+    }
+
+    if (!request || !SafeIntegerUtil.isValidVersion(request.expectedVersion)) {
       return throwError(() => new Error('Expected version must be a non-negative safe integer.'));
     }
 
-    return this.http.post<TournamentGroupValidationResponse>(
+    const expectedVersion = request.expectedVersion;
+    if (!SafeIntegerUtil.isValidVersion(expectedVersion + 1)) {
+      return throwError(() => new Error('Next configuration version exceeds the safe integer range.'));
+    }
+
+    return defer(() => this.http.post<TournamentGroupValidationResponse>(
       `${this.apiUrl}/${configurationId}/validate`,
-      request
+      { expectedVersion }
+    )).pipe(
+      throwIfEmpty(() => new Error('Empty validation response. Refresh to verify the configuration.')),
+      map(response => {
+        if (!response || response.configurationId !== configurationId ||
+            typeof response.configurationValid !== 'boolean' ||
+            !SafeIntegerUtil.isValidVersion(response.version) ||
+            response.version !== expectedVersion + (response.configurationValid ? 1 : 0) ||
+            response.status !== (response.configurationValid ? 'READY' : 'DRAFT') ||
+            !Array.isArray(response.warnings) || !response.warnings.every(item => typeof item === 'string') ||
+            !Array.isArray(response.errors) || !response.errors.every(item => typeof item === 'string') ||
+            ![response.totalGroups, response.totalEligibleTeams, response.totalAllocatedTeams,
+              response.totalUnallocatedTeams].every(value => SafeIntegerUtil.isValidVersion(value)) ||
+            ![response.duplicateTeamsFound, response.allTeamsEligible, response.minimumGroupSizeSatisfied,
+              response.allTeamsAllocated, response.balancedGroupSizes].every(value => typeof value === 'boolean')) {
+          throw new Error('Unable to verify validation response. Refresh to verify the configuration.');
+        }
+
+        if (response.configurationValid && (
+            response.errors.length !== 0 || response.totalGroups < 2 ||
+            response.totalUnallocatedTeams !== 0 ||
+            response.totalAllocatedTeams !== response.totalEligibleTeams ||
+            response.duplicateTeamsFound || !response.allTeamsEligible ||
+            !response.minimumGroupSizeSatisfied || !response.allTeamsAllocated)) {
+          throw new Error('Validation response contains inconsistent readiness results. Refresh the configuration.');
+        }
+
+        return response;
+      })
     );
   }
 
@@ -390,13 +427,40 @@ export class TournamentGroupService {
     request: TournamentGroupVersionRequest
   ): Observable<TournamentGroupConfigurationResponse> {
 
-    if (!SafeIntegerUtil.isValidVersion(request.expectedVersion)) {
+    if (typeof configurationId !== 'string' || !configurationId.trim()) {
+      return throwError(() => new Error('Configuration ID is required.'));
+    }
+
+    if (!request || !SafeIntegerUtil.isValidVersion(request.expectedVersion)) {
       return throwError(() => new Error('Expected version must be a non-negative safe integer.'));
     }
 
-    return this.http.post<TournamentGroupConfigurationResponse>(
+    const expectedVersion = request.expectedVersion;
+    if (!SafeIntegerUtil.isValidVersion(expectedVersion + 1)) {
+      return throwError(() => new Error('Next configuration version exceeds the safe integer range.'));
+    }
+
+    return defer(() => this.http.post<TournamentGroupConfigurationResponse>(
       `${this.apiUrl}/${configurationId}/reopen`,
-      request
+      { expectedVersion }
+    )).pipe(
+      throwIfEmpty(() => new Error('Empty reopen response. Refresh to verify the configuration.')),
+      map(response => {
+        if (!response || response.id !== configurationId ||
+            response.status !== 'DRAFT' ||
+            !SafeIntegerUtil.isValidVersion(response.version) ||
+            response.version !== expectedVersion + 1 ||
+            !Array.isArray(response.groups) ||
+            ![response.totalGroups, response.totalEligibleTeams, response.totalAllocatedTeams,
+              response.totalUnallocatedTeams].every(value => SafeIntegerUtil.isValidVersion(value)) ||
+            response.groups.length !== response.totalGroups ||
+            (response.allocationMethod !== 'MANUAL' && response.allocationMethod !== 'RANDOM') ||
+            (response.randomSeed !== null && !SafeIntegerUtil.isValidRandomSeed(response.randomSeed))) {
+          throw new Error('Unable to verify reopen response. The update may have succeeded. Refresh the configuration.');
+        }
+
+        return response;
+      })
     );
   }
 }
