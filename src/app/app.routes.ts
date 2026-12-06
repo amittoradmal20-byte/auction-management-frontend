@@ -1,3 +1,4 @@
+
 import { Routes } from '@angular/router';
 
 import { MainLayoutComponent } from './layout/main-layout/main-layout';
@@ -134,17 +135,22 @@ export const routes: Routes = [
       // =====================================
       // Match Schedule Routes
       // =====================================
+
       {
         path: 'match-schedules',
         component: MatchSchedules
       },
+
       {
         path: 'match-schedules/create',
         component: MatchScheduleCreate
       },
+
       {
         path: 'match-schedules/:id',
-        component: MatchScheduleDetails
+        component: MatchScheduleDetails,
+        canDeactivate: [unsavedChangesGuard],
+        runGuardsAndResolvers: 'pathParamsChange'
       },
 
       // =====================================

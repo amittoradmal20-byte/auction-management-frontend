@@ -738,7 +738,7 @@
               @if (overallQualificationRate !== null) {
                 <div class="d-flex justify-content-between gap-2 mb-1">
                   <span class="small">Overall qualification rate</span>
-                  <span class="fw-semibold">{{ (overallQualificationRate ?? 0).toFixed(1) }}%</span>
+                  <span class="fw-semibold">{{ overallQualificationRate.toFixed(1) }}%</span>
                 </div>
                 <div class="progress mb-3" role="progressbar"
                      aria-label="Overall qualification rate" aria-valuemin="0" aria-valuemax="100"

@@ -1,9 +1,11 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, DestroyRef, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { forkJoin, finalize } from 'rxjs';
+import { forkJoin, finalize, distinctUntilChanged, Subscription, throwIfEmpty } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { KnockoutMappingResponse } from '../../../core/models/match-schedule/match-schedule-knockout.model';
 import { PdfFileUtil } from '../../../shared/utils/pdf-file.util';
 import { PdfShareUtil } from '../../../shared/utils/pdf-share.util';
 import { PdfDownloadUtil } from '../../../shared/utils/pdf-download.util';
@@ -23,14 +25,16 @@ import {
 
 import { SecureImage } from '../../../shared/components/secure-image/secure-image';
 
+import { ManualKnockoutMapping } from '../components/manual-knockout-mapping/manual-knockout-mapping';
+
 @Component({
   selector: 'app-match-schedule-details',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, SecureImage],
+  imports: [CommonModule, FormsModule, RouterLink, SecureImage, ManualKnockoutMapping],
   templateUrl: './match-schedule-details.html',
   styleUrl: './match-schedule-details.scss'
 })
-export class MatchScheduleDetails implements OnInit {
+export class MatchScheduleDetails implements OnInit, OnDestroy {
 
   // =====================================
   // 1. DEPENDENCIES
@@ -45,6 +49,20 @@ export class MatchScheduleDetails implements OnInit {
   // 2. COMPONENT STATE
   // =====================================
 
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private scheduleLoad?: Subscription;
+  private fixtureLoad?: Subscription;
+  private pdfDownload?: Subscription;
+  private pdfPreparation?: Subscription;
+  private pdfDownloadRevision = 0;
+  private destroyed = false;
+  private scheduleRevision = 0;
+  private nativeShareRevision = 0;
+  knockoutMappingDirty = false;
+  knockoutMappingBusy = false;
+  knockoutConfigurationVerified = false;
+  generationRefreshRequired = false;
   scheduleId = '';
 
   schedule: MatchScheduleResponse | null = null;
@@ -93,6 +111,7 @@ export class MatchScheduleDetails implements OnInit {
   get pdfTeamId(): string { return this.selectedPdfTeamId; }
   set pdfTeamId(value: string) {
     if (value !== this.selectedPdfTeamId) {
+      this.cancelPdfOperations();
       this.selectedPdfTeamId = value;
       this.clearPreparedPdf();
     }
@@ -101,6 +120,7 @@ export class MatchScheduleDetails implements OnInit {
   get pdfMatchDate(): string { return this.selectedPdfMatchDate; }
   set pdfMatchDate(value: string) {
     if (value !== this.selectedPdfMatchDate) {
+      this.cancelPdfOperations();
       this.selectedPdfMatchDate = value;
       this.clearPreparedPdf();
     }
@@ -639,20 +659,34 @@ export class MatchScheduleDetails implements OnInit {
 
   ngOnInit(): void {
 
-    this.scheduleId =
-      this.route.snapshot.paramMap.get('id') ?? '';
-
-    if (!this.scheduleId) {
-
-      this.errorMessage =
-        'Invalid Match Schedule ID.';
-
-      return;
-
-    }
-
-    this.loadSchedule(this.scheduleId);
-
+    this.route.paramMap.pipe(
+      distinctUntilChanged((a, b) => a.get('id') === b.get('id')),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(params => {
+      this.scheduleRevision++;
+      this.cancelPdfOperations();
+      this.scheduleId = params.get('id') ?? '';
+      this.scheduleLoad?.unsubscribe();
+      this.fixtureLoad?.unsubscribe();
+      this.generating = false;
+      this.loading = this.loadingTournament = this.loadingFixtures = false;
+      this.errorMessage = this.fixtureErrorMessage = '';
+      this.tournamentName = '';
+      this.selectedDate = 'ALL';
+      this.resetPdfFilters();
+      this.schedule = null;
+      this.teamDraws = [];
+      this.fixtures = [];
+      this.knockoutMappingDirty = this.knockoutMappingBusy = false;
+      this.knockoutConfigurationVerified = false;
+      this.generationRefreshRequired = false;
+      this.generationErrorMessage = this.generationSuccessMessage = '';
+      if (!this.scheduleId) {
+        this.errorMessage = 'Invalid Match Schedule ID.';
+        return;
+      }
+      this.loadSchedule(this.scheduleId);
+    });
   }
 
   // =====================================
@@ -661,21 +695,33 @@ export class MatchScheduleDetails implements OnInit {
 
   loadSchedule(scheduleId: string): void {
 
-    if (!scheduleId) {
+    if (this.destroyed || !scheduleId || scheduleId !== this.scheduleId || this.knockoutMappingDirty || this.knockoutMappingBusy || this.generating) {
       return;
     }
 
-    this.clearPreparedPdf();
+    this.scheduleLoad?.unsubscribe();
+    this.fixtureLoad?.unsubscribe();
+    this.knockoutConfigurationVerified = false;
+    this.cancelPdfOperations();
+    this.loadingFixtures = false;
     this.loading = true;
 
     this.errorMessage = '';
 
-    this.matchScheduleService
+    this.scheduleLoad = this.matchScheduleService
       .getScheduleById(scheduleId)
+      .pipe(throwIfEmpty(), takeUntilDestroyed(this.destroyRef))
       .subscribe({
 
         next: response => {
 
+          if (!response || response.id !== scheduleId) {
+            this.loading = false;
+            this.errorMessage = 'Unexpected schedule response. Please retry.';
+            this.cdr.markForCheck();
+            return;
+          }
+          this.generationRefreshRequired = false;
           this.schedule = response;
 
           this.loading = false;
@@ -710,6 +756,10 @@ export class MatchScheduleDetails implements OnInit {
 
   loadGeneratedData(scheduleId: string): void {
 
+    if (this.destroyed || !scheduleId || scheduleId !== this.scheduleId) return;
+    this.cancelPdfOperations();
+
+    this.fixtureLoad?.unsubscribe();
     this.loadingFixtures = true;
 
     this.fixtureErrorMessage = '';
@@ -721,7 +771,7 @@ export class MatchScheduleDetails implements OnInit {
     this.selectedDate = 'ALL';
     this.resetPdfFilters();
 
-    forkJoin({
+    this.fixtureLoad = forkJoin({
 
       teamDraws:
         this.matchScheduleService.getTeamDraws(scheduleId),
@@ -729,7 +779,7 @@ export class MatchScheduleDetails implements OnInit {
       fixtures:
         this.matchScheduleService.getFixtures(scheduleId)
 
-    }).subscribe({
+    }).pipe(throwIfEmpty(), takeUntilDestroyed(this.destroyRef)).subscribe({
 
       next: response => {
 
@@ -773,16 +823,7 @@ export class MatchScheduleDetails implements OnInit {
 
   generateFixtures(): void {
 
-    if (
-      !this.schedule ||
-      this.schedule.status !== 'DRAFT' ||
-      this.generating ||
-      this.loading ||
-      this.loadingFixtures ||
-      (this.schedule.totalMatches ?? 0) > 0
-    ) {
-      return;
-    }
+    if (!this.schedule || !this.canGenerateFixtures) return;
 
     const scheduleId = this.schedule.id;
 
@@ -794,11 +835,13 @@ export class MatchScheduleDetails implements OnInit {
 
     this.matchScheduleService
       .generateSchedule(scheduleId)
+      .pipe(throwIfEmpty(), takeUntilDestroyed(this.destroyRef))
       .subscribe({
 
         next: response => {
 
           this.generating = false;
+          if (scheduleId !== this.scheduleId) return;
 
           this.generationSuccessMessage =
 
@@ -815,6 +858,8 @@ export class MatchScheduleDetails implements OnInit {
         error: (error: HttpErrorResponse) => {
 
           this.generating = false;
+          if (scheduleId !== this.scheduleId) return;
+          this.generationRefreshRequired = !(error instanceof HttpErrorResponse) || error.status === 0 || error.status === 409 || error.status >= 500 || (error.status >= 200 && error.status < 300);
 
           console.error(
             'Failed to generate fixtures:',
@@ -860,6 +905,8 @@ export class MatchScheduleDetails implements OnInit {
       !this.loading &&
       !this.loadingFixtures &&
       !this.generating &&
+      !this.knockoutMappingBusy &&
+      !this.knockoutMappingDirty &&
       !this.downloadingPdf &&
       !this.pdfShareBusy &&
       !this.preparedPdf &&
@@ -891,13 +938,19 @@ export class MatchScheduleDetails implements OnInit {
       matchDate
     ].filter(Boolean).join('-') + '.pdf';
 
+    const revision = ++this.pdfDownloadRevision;
+    const isCurrent = () => !this.destroyed && scheduleId === this.scheduleId &&
+      revision === this.pdfDownloadRevision;
     this.downloadingPdf = true;
     this.pdfErrorMessage = '';
 
-    this.matchScheduleService.downloadSchedulePdf(scheduleId, teamId, matchDate)
-      .pipe(finalize(() => this.downloadingPdf = false))
+    this.pdfDownload = this.matchScheduleService.downloadSchedulePdf(scheduleId, teamId, matchDate)
+      .pipe(throwIfEmpty(), takeUntilDestroyed(this.destroyRef), finalize(() => {
+        if (isCurrent()) this.downloadingPdf = false;
+      }))
       .subscribe({
         next: response => {
+          if (!isCurrent()) return;
           try {
             PdfDownloadUtil.download(response, fallbackFileName);
           } catch (error) {
@@ -907,11 +960,12 @@ export class MatchScheduleDetails implements OnInit {
           }
         },
         error: (error: HttpErrorResponse) => {
+          if (!isCurrent()) return;
           this.pdfErrorMessage = 'Unable to download the match schedule PDF. Please try again.';
           if (error.error instanceof Blob) {
             void error.error.text().then(text => {
               const body = JSON.parse(text);
-              if (typeof body?.message === 'string' && body.message.trim()) {
+              if (isCurrent() && typeof body?.message === 'string' && body.message.trim()) {
                 this.pdfErrorMessage = body.message;
               }
             }).catch(() => { /* Retain the fallback message. */ });
@@ -952,11 +1006,13 @@ export class MatchScheduleDetails implements OnInit {
     const revision = this.shareRevision;
     this.preparingPdf = true;
 
-    this.matchScheduleService.downloadSchedulePdf(scheduleId, teamId, matchDate)
-      .pipe(finalize(() => this.preparingPdf = false))
+    this.pdfPreparation = this.matchScheduleService.downloadSchedulePdf(scheduleId, teamId, matchDate)
+      .pipe(throwIfEmpty(), takeUntilDestroyed(this.destroyRef), finalize(() => {
+        if (!this.destroyed && revision === this.shareRevision) this.preparingPdf = false;
+      }))
       .subscribe({
         next: response => {
-          if (revision !== this.shareRevision) return;
+          if (this.destroyed || revision !== this.shareRevision) return;
           try {
             this.preparedPdf = PdfFileUtil.createFile(response, fallbackFileName);
             if (!PdfShareUtil.canShareFile(this.preparedPdf)) {
@@ -967,7 +1023,7 @@ export class MatchScheduleDetails implements OnInit {
           }
         },
         error: () => {
-          if (revision === this.shareRevision) {
+          if (!this.destroyed && revision === this.shareRevision) {
             this.shareErrorMessage = 'Unable to prepare the match schedule PDF. Please try again.';
           }
         }
@@ -978,6 +1034,7 @@ export class MatchScheduleDetails implements OnInit {
     const file = this.preparedPdf;
     if (!file || !this.canSharePreparedPdf) return;
     const revision = this.shareRevision;
+    const nativeShareRevision = ++this.nativeShareRevision;
     this.sharingPdf = true;
     this.shareErrorMessage = '';
     this.shareInfoMessage = '';
@@ -985,7 +1042,7 @@ export class MatchScheduleDetails implements OnInit {
       // Call directly from the Share Now click, before any asynchronous work.
       const result = await PdfShareUtil.shareFile(file, 'Match Schedule',
         'Please find the attached cricket match schedule.');
-      if (revision !== this.shareRevision) return;
+      if (this.destroyed || revision !== this.shareRevision) return;
       if (result === 'SHARED') {
         this.clearPreparedPdf();
         this.shareInfoMessage = 'PDF handed to the device sharing service.';
@@ -993,11 +1050,11 @@ export class MatchScheduleDetails implements OnInit {
         this.shareInfoMessage = 'Direct file sharing is unavailable. Please download the PDF.';
       }
     } catch {
-      if (revision === this.shareRevision) {
+      if (!this.destroyed && revision === this.shareRevision) {
         this.shareErrorMessage = 'Unable to share the PDF. Try again or download it instead.';
       }
     } finally {
-      this.sharingPdf = false;
+      if (!this.destroyed && nativeShareRevision === this.nativeShareRevision) this.sharingPdf = false;
     }
   }
 
@@ -1021,4 +1078,156 @@ export class MatchScheduleDetails implements OnInit {
 
   }
 
+
+  // =====================================
+  // 19. KNOCKOUT MAPPING VISIBILITY AND PERMISSIONS
+  // =====================================
+
+  get isKnockoutMappingRequired(): boolean {
+    return this.schedule?.competitionFormat === 'GROUP_BASED_LEAGUE' &&
+      this.schedule.playoffFormat === 'SINGLE_ELIMINATION';
+  }
+
+  get showManualKnockoutMapping(): boolean {
+    return this.isKnockoutMappingRequired && this.schedule?.knockoutConfig?.mappingMethod === 'MANUAL';
+  }
+
+  get knockoutActionsBlocked(): boolean {
+    return this.loading || this.loadingFixtures || this.generating || this.downloadingPdf ||
+      this.pdfShareBusy || !!this.preparedPdf || !!this.errorMessage;
+  }
+
+  // Verified league results are not yet available from the backend.
+  get leagueCompletionVerified(): boolean { return false; }
+
+  get isKnockoutMappingLocked(): boolean {
+    return this.schedule?.knockoutConfig?.mappingStatus === 'LOCKED';
+  }
+
+  // =====================================
+  // 20. KNOCKOUT MAPPING EVENT HANDLERS
+  // =====================================
+
+  onKnockoutMappingLoaded(response: KnockoutMappingResponse): void {
+    this.synchronizeKnockoutMapping(response);
+  }
+
+  onKnockoutMappingSaved(response: KnockoutMappingResponse): void {
+    this.synchronizeKnockoutMapping(response);
+  }
+
+  onKnockoutMappingConfirmed(response: KnockoutMappingResponse): void {
+    this.synchronizeKnockoutMapping(response);
+    const revision = this.scheduleRevision;
+    // Reload only after the child's deferred busy/dirty notifications settle.
+    queueMicrotask(() => queueMicrotask(() => {
+      if (!this.destroyed && revision === this.scheduleRevision &&
+          this.scheduleId === response.matchScheduleId && !this.knockoutMappingBusy && !this.knockoutMappingDirty) {
+        this.loadSchedule(this.scheduleId);
+      }
+    }));
+  }
+
+  private synchronizeKnockoutMapping(response: KnockoutMappingResponse): void {
+    if (this.destroyed) return;
+    const current = this.schedule;
+    const config = current?.knockoutConfig;
+    if (!current || !config || response.matchScheduleId !== current.id ||
+        response.configuration.id !== config.id || response.configuration.mappingMethod !== 'MANUAL' ||
+        response.configuration.mappingTiming !== config.mappingTiming ||
+        response.configuration.avoidSameGroupInFirstRound !== config.avoidSameGroupInFirstRound ||
+        !Number.isSafeInteger(response.configuration.version) || response.configuration.version < config.version ||
+        response.preview !== false) {
+      this.knockoutConfigurationVerified = false;
+      this.cdr.markForCheck();
+      return;
+    }
+    this.schedule = { ...current, knockoutConfig: { ...response.configuration } };
+    this.clearPreparedPdf();
+    this.cdr.markForCheck();
+  }
+
+  onKnockoutDirtyStateChanged(value: boolean): void {
+    if (this.destroyed) return;
+    this.knockoutMappingDirty = value;
+    this.cdr.markForCheck();
+  }
+
+  onKnockoutBusyStateChanged(value: boolean): void {
+    if (this.destroyed) return;
+    this.knockoutMappingBusy = value;
+    this.cdr.markForCheck();
+  }
+
+  onKnockoutVerificationChanged(value: boolean): void {
+    if (this.destroyed) return;
+    this.knockoutConfigurationVerified = value;
+    this.cdr.markForCheck();
+  }
+
+  // =====================================
+  // 21. FIXTURE GENERATION PROTECTION
+  // =====================================
+
+  get knockoutGenerationBlockedReason(): string {
+    if (this.generationRefreshRequired) return 'Refresh schedule details before retrying generation.';
+    if (this.knockoutMappingBusy || this.knockoutMappingDirty) return 'Complete or restore knockout mapping changes first.';
+    if (!this.isKnockoutMappingRequired) return '';
+    const config = this.schedule?.knockoutConfig;
+    if (!config || !['MANUAL', 'RANDOM'].includes(config.mappingMethod) ||
+        !['BEFORE_LEAGUE', 'AFTER_LEAGUE'].includes(config.mappingTiming) ||
+        !['PENDING', 'DRAFT', 'LOCKED'].includes(config.mappingStatus) ||
+        !Number.isSafeInteger(config.version) || config.version < 0) return 'Invalid knockout configuration. Refresh schedule details.';
+    if (config.mappingMethod === 'MANUAL' && !this.knockoutConfigurationVerified) return 'Verify knockout mapping before generating fixtures.';
+    if (config.mappingTiming === 'BEFORE_LEAGUE' &&
+        (config.mappingStatus !== 'LOCKED' || !this.knockoutConfigurationVerified)) return 'Confirm and verify the knockout mapping before generating fixtures.';
+    return '';
+  }
+
+  get canGenerateWithKnockoutMapping(): boolean { return !this.knockoutGenerationBlockedReason; }
+
+  get canGenerateFixtures(): boolean {
+    return !!this.schedule && this.schedule.status === 'DRAFT' &&
+      (this.schedule.totalMatches ?? 0) === 0 && this.fixtures.length === 0 &&
+      !this.fixtureErrorMessage && !this.knockoutActionsBlocked && this.canGenerateWithKnockoutMapping;
+  }
+
+  // =====================================
+  // 22. UNSAVED CHANGES AND NAVIGATION PROTECTION
+  // =====================================
+
+  get hasUnsavedChanges(): boolean { return this.knockoutMappingDirty; }
+
+  canDeactivate(): boolean {
+    if (this.generating || this.knockoutMappingBusy) return false;
+    return !this.hasUnsavedChanges || window.confirm('Discard unsaved knockout mapping changes?');
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  beforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges || this.knockoutMappingBusy || this.generating) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
+  private cancelPdfOperations(): void {
+    this.pdfDownloadRevision++;
+    this.nativeShareRevision++;
+    this.clearPreparedPdf();
+    this.pdfDownload?.unsubscribe();
+    this.pdfPreparation?.unsubscribe();
+    this.downloadingPdf = false;
+    this.preparingPdf = false;
+    this.sharingPdf = false;
+    this.pdfErrorMessage = '';
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.scheduleRevision++;
+    this.scheduleLoad?.unsubscribe();
+    this.fixtureLoad?.unsubscribe();
+    this.cancelPdfOperations();
+  }
 }
