@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, ChangeDetectorRef, DestroyRef, inject } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, DestroyRef, inject, ViewChild, HostListener } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { forkJoin, Subscription, distinctUntilChanged, map, switchMap, Observable } from 'rxjs';
 
+import { SafeIntegerUtil } from '../../../shared/utils/safe-integer.util';
 import { TournamentService } from '../../../core/services/tournament';
 import { GroupForm, GroupFormValue } from '../components/group-form/group-form';
 import { RandomAllocationPreview } from '../components/random-allocation-preview/random-allocation-preview';
@@ -13,6 +14,7 @@ import { ManualAllocation } from '../components/manual-allocation/manual-allocat
 import { TournamentGroupService } from '../../../core/services/tournament-group';
 import {
   TournamentGroupAllocationItemRequest,
+  TournamentGroupAllocationResponse,
   TournamentGroupConfigurationResponse,
   TournamentGroupEligibleTeamResponse,
   TournamentGroupResponse,
@@ -41,6 +43,7 @@ export class TournamentGroupDetails implements OnInit {
   // =====================================
   // 2. COMPONENT STATE
   // =====================================
+  @ViewChild(ManualAllocation) private manualAllocation?: ManualAllocation;
   configurationId = '';
   configuration: TournamentGroupConfigurationResponse | null = null;
   eligibleTeams: TournamentGroupEligibleTeamResponse[] = [];
@@ -171,7 +174,17 @@ export class TournamentGroupDetails implements OnInit {
   private get canModifyConfiguration(): boolean {
     return this.isDraft && !this.isLoading && !this.errorMessage &&
       !this.isMutating && !this.requiresRefresh && !this.hasRosterMismatch &&
-      Number.isSafeInteger(this.configuration?.version) && (this.configuration?.version ?? -1) >= 0;
+      SafeIntegerUtil.isValidVersion(this.configuration?.version);
+  }
+
+  get groupFormSubmissionBlocked(): boolean {
+    return !this.canManageGroups;
+  }
+
+  get randomSeedDisplay(): string {
+    const seed = this.configuration?.randomSeed;
+    return SafeIntegerUtil.isValidRandomSeed(seed)
+      ? String(seed) : 'Unavailable (unsafe integer)';
   }
 
   get tournamentId(): string {
@@ -201,16 +214,40 @@ export class TournamentGroupDetails implements OnInit {
     return (this.configuration?.totalAllocatedTeams ?? 0) > this.allocatedEligibleTeams;
   }
 
+  get ineligibleTeamNames(): string[] {
+    const eligible = new Set(this.eligibleTeams.map(team => team.tournamentTeamId));
+    return this.groups.flatMap(group => group.teams
+      .filter(team => !eligible.has(team.tournamentTeamId) || team.status !== 'ACTIVE')
+      .map(team => `${team.teamName} (${group.name})`));
+  }
+
   get hasRosterMismatch(): boolean {
     const config = this.configuration;
     if (!config) return false;
-    const assignments = new Map(this.groups.flatMap(group =>
-      group.teams.map(team => [team.tournamentTeamId, group.id] as const)));
-    return config.totalEligibleTeams !== this.eligibleTeams.length ||
-      config.totalUnallocatedTeams !== this.unallocatedTeams.length ||
-      this.eligibleTeams.some(team =>
-        (assignments.get(team.tournamentTeamId) ?? null) !== team.groupId ||
-        team.allocated !== assignments.has(team.tournamentTeamId));
+    const groups = new Set<string>();
+    const assignments = new Map<string, string>();
+    const eligible = new Set<string>();
+    for (const group of this.groups) {
+      if (!group.id?.trim() || groups.has(group.id) || group.configurationId !== config.id ||
+          group.totalTeams !== group.teams.length) return true;
+      groups.add(group.id);
+      for (const team of group.teams) {
+        if (!team.tournamentTeamId?.trim() || assignments.has(team.tournamentTeamId) ||
+            team.groupId !== group.id || team.configurationId !== config.id) return true;
+        assignments.set(team.tournamentTeamId, group.id);
+      }
+    }
+    for (const team of this.eligibleTeams) {
+      if (!team.tournamentTeamId?.trim() || eligible.has(team.tournamentTeamId) ||
+          team.status !== 'ACTIVE' ||
+          (assignments.get(team.tournamentTeamId) ?? null) !== team.groupId ||
+          team.allocated !== assignments.has(team.tournamentTeamId)) return true;
+      eligible.add(team.tournamentTeamId);
+    }
+    return config.totalGroups !== groups.size ||
+      config.totalAllocatedTeams !== assignments.size ||
+      config.totalEligibleTeams !== eligible.size ||
+      config.totalUnallocatedTeams !== this.unallocatedTeams.length;
   }
 
   // =====================================
@@ -230,6 +267,9 @@ export class TournamentGroupDetails implements OnInit {
   // =====================================
   refreshConfiguration(): void {
     if (!this.isLoading && !this.isMutating) {
+      if (this.showGroupForm && !window.confirm(
+        'Refreshing will discard any unsaved group changes. Continue?'
+      )) return;
       if (this.showManualAllocation && !window.confirm(
         'Refreshing will discard any unsaved allocation changes. Continue?'
       )) return;
@@ -334,10 +374,14 @@ export class TournamentGroupDetails implements OnInit {
       error: (error: unknown) => {
         this.isSubmitting = false;
         this.deletingGroupId = null;
-        this.requiresRefresh = error instanceof HttpErrorResponse &&
-          (error.status === 409 || error.status === 0 || error.status >= 500);
-        let message = error instanceof HttpErrorResponse && typeof error.error?.message === 'string'
+        this.requiresRefresh = !(error instanceof HttpErrorResponse) ||
+          error.status === 409 || error.status === 404 || error.status === 0 || error.status >= 500 ||
+          (error.status >= 200 && error.status < 300);
+        let message = error instanceof HttpErrorResponse && typeof error.error?.message === 'string' && error.error.message.trim()
           ? error.error.message : allocation ? 'Unable to save team allocation.' : 'Unable to save group changes.';
+        if (allocation && error instanceof Error && !(error instanceof HttpErrorResponse)) {
+          message = 'Unable to verify the allocation response. The save may have succeeded.';
+        }
         if (this.requiresRefresh) message += ' Refresh the configuration before trying again. Copy any unsaved changes first.';
         if (allocation) this.allocationErrorMessage = message;
         else this.groupErrorMessage = message;
@@ -401,9 +445,15 @@ export class TournamentGroupDetails implements OnInit {
       team.status === 'ACTIVE').map(team => team.tournamentTeamId));
     const seenGroups = new Set<string>();
     const seenTeams = new Set<string>();
-    let valid = items.length === groupIds.size && groupIds.size >= 2;
+    let valid = Array.isArray(items) && items.length === groupIds.size &&
+      groupIds.size === this.groups.length && groupIds.size >= 2;
+    if (!Array.isArray(items)) {
+      this.allocationErrorMessage = 'Invalid allocation payload.';
+      return;
+    }
 
     for (const item of items) {
+      if (!item || !Array.isArray(item.tournamentTeamIds)) { valid = false; continue; }
       if (!groupIds.has(item.groupId) || seenGroups.has(item.groupId)) valid = false;
       seenGroups.add(item.groupId);
       for (const id of item.tournamentTeamIds) {
@@ -417,11 +467,66 @@ export class TournamentGroupDetails implements OnInit {
       return;
     }
 
+    const submitted = items.map(item => ({
+      groupId: item.groupId, tournamentTeamIds: [...item.tournamentTeamIds]
+    }));
     this.isSubmitting = true;
     this.executeMutation(this.groupService.saveManualAllocation(config.id, {
       expectedVersion: config.version,
-      groups: items
-    }), 'Manual team allocation saved successfully.', true);
+      groups: submitted
+    }).pipe(map(response => {
+      if (!this.matchesManualAllocationResponse(response, config, submitted, eligibleIds)) {
+        throw new Error('Unexpected manual allocation response.');
+      }
+      return response;
+    })), 'Manual team allocation saved successfully.', true);
+  }
+
+  // Verify the complete replacement response before closing the editor.
+  private matchesManualAllocationResponse(
+    response: TournamentGroupAllocationResponse,
+    config: TournamentGroupConfigurationResponse,
+    submitted: TournamentGroupAllocationItemRequest[],
+    eligibleIds: Set<string>
+  ): boolean {
+    if (!response || response.configurationId !== config.id ||
+        !SafeIntegerUtil.isValidVersion(response.version) ||
+        response.version !== config.version + 1 || response.status !== 'DRAFT' ||
+        response.allocationMethod !== 'MANUAL' || response.randomSeed !== null ||
+        !Array.isArray(response.groups) || !Array.isArray(response.unallocatedTeams) ||
+        response.totalGroups !== submitted.length || response.groups.length !== submitted.length ||
+        response.totalEligibleTeams !== eligibleIds.size) return false;
+    const expected = new Map(submitted.map(item => [item.groupId, item.tournamentTeamIds]));
+    const seenGroups = new Set<string>();
+    const seenTeams = new Set<string>();
+    for (const group of response.groups) {
+      const ids = expected.get(group?.id);
+      if (!ids || seenGroups.has(group.id) || group.configurationId !== config.id ||
+          !Array.isArray(group.teams) || group.totalTeams !== ids.length ||
+          group.teams.length !== ids.length) return false;
+      seenGroups.add(group.id);
+      const orders = new Set<number>();
+      for (const team of group.teams) {
+        if (!team || team.configurationId !== config.id || team.groupId !== group.id ||
+            team.status !== 'ACTIVE' || !eligibleIds.has(team.tournamentTeamId) ||
+            seenTeams.has(team.tournamentTeamId) ||
+            !Number.isInteger(team.displayOrder) || team.displayOrder < 1 ||
+            team.displayOrder > ids.length || orders.has(team.displayOrder) ||
+            ids[team.displayOrder - 1] !== team.tournamentTeamId) return false;
+        orders.add(team.displayOrder);
+        seenTeams.add(team.tournamentTeamId);
+      }
+    }
+    const unallocated = new Set<string>();
+    for (const team of response.unallocatedTeams) {
+      if (!team || !eligibleIds.has(team.tournamentTeamId) ||
+          seenTeams.has(team.tournamentTeamId) || unallocated.has(team.tournamentTeamId) ||
+          team.status !== 'ACTIVE' || team.allocated !== false || team.groupId !== null) return false;
+      unallocated.add(team.tournamentTeamId);
+    }
+    return seenGroups.size === expected.size && response.totalAllocatedTeams === seenTeams.size &&
+      response.totalUnallocatedTeams === unallocated.size &&
+      seenTeams.size + unallocated.size === eligibleIds.size;
   }
 
   // =====================================
@@ -480,7 +585,7 @@ export class TournamentGroupDetails implements OnInit {
     this.isRandomPreviewLoading = true;
     this.cdr.markForCheck();
 
-    // Omit the seed so the backend generates a fresh draw.
+    // Omit the seed so the Angular service generates a fresh safe integer seed.
     this.randomPreviewSubscription = this.groupService.previewRandomAllocation(config.id, {
       expectedVersion: config.version
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -529,7 +634,7 @@ export class TournamentGroupDetails implements OnInit {
         preview.totalGroups !== groups.size || preview.groups.length !== groups.size ||
         preview.totalEligibleTeams !== eligible.size || preview.totalAllocatedTeams !== eligible.size ||
         preview.totalUnallocatedTeams !== 0 || !preview.balancedGroupSizes ||
-        !Number.isSafeInteger(preview.randomSeed) || preview.errors.length > 0) return false;
+        !SafeIntegerUtil.isValidRandomSeed(preview.randomSeed) || preview.errors.length > 0) return false;
 
     const seenGroups = new Set<string>();
     const seenTeams = new Set<string>();
@@ -630,7 +735,7 @@ export class TournamentGroupDetails implements OnInit {
     return !config || this.isLoading || !!this.errorMessage ||
       this.isMutating || this.requiresRefresh || this.hasRosterMismatch ||
       this.showGroupForm || this.showManualAllocation || this.showRandomAllocation ||
-      this.isRandomPreviewLoading || !Number.isSafeInteger(config.version) || config.version < 0;
+      this.isRandomPreviewLoading || !SafeIntegerUtil.isValidVersion(config.version);
   }
 
   // =====================================
@@ -718,6 +823,33 @@ export class TournamentGroupDetails implements OnInit {
       this.validationErrorMessage += ' Refresh the configuration before trying again.';
     }
     this.cdr.markForCheck();
+  }
+
+
+  // =====================================
+  // 24. UNSAVED CHANGES AND NAVIGATION PROTECTION
+  // =====================================
+  get hasPendingChanges(): boolean {
+    return this.showGroupForm || (this.showManualAllocation &&
+      (this.manualAllocation?.hasUnsavedChanges ?? true));
+  }
+
+  canDeactivate(): boolean {
+    if (this.isMutating) {
+      window.alert('A save or update is in progress. Please wait before leaving.');
+      return false;
+    }
+    return !this.hasPendingChanges || window.confirm(
+      'Leave this page and discard unsaved changes?'
+    );
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.isMutating || this.hasPendingChanges) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 
 }

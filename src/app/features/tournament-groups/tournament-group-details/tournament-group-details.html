@@ -76,7 +76,7 @@
           <strong>{{ config.updatedAt | date:'dd MMM yyyy, HH:mm' }}</strong>
         </div>
         @if (config.randomSeed !== null) {
-          <div class="col-12"><span class="text-muted">Random seed: </span>{{ config.randomSeed }}</div>
+          <div class="col-12"><span class="text-muted">Random seed: </span>{{ randomSeedDisplay }}</div>
         }
       </div>
       @if (isLocked) {
@@ -117,7 +117,13 @@
              [style.width.%]="allocationProgress"></div>
       </div>
       @if (hasIneligibleAllocations) {
-        <div class="alert alert-warning mt-3 mb-0" role="alert">Some allocated teams are no longer eligible. Review allocations before validation.</div>
+        <div class="alert alert-warning mt-3 mb-0" role="alert">Some allocated teams are no longer eligible. Review allocations before validation.
+          @if (ineligibleTeamNames.length) {
+            <ul class="mb-0 mt-2">
+              @for (name of ineligibleTeamNames; track $index) { <li>{{ name }}</li> }
+            </ul>
+          }
+        </div>
       }
       @if (hasRosterMismatch) {
         <div class="alert alert-warning mt-3 mb-0" role="alert">Configuration and roster data do not agree. Refresh before relying on these counts.</div>
@@ -234,7 +240,8 @@
       @if (showGroupForm) {
         <div class="mb-3">
           <app-group-form [groups]="groups" [editingGroup]="editingGroup"
-                          [isSubmitting]="isSubmitting" [errorMessage]="groupErrorMessage"
+                          [isSubmitting]="isSubmitting" [submissionBlocked]="groupFormSubmissionBlocked"
+                          [errorMessage]="groupErrorMessage"
                           (saveGroup)="saveGroup($event)" (cancelForm)="closeGroupForm()">
           </app-group-form>
         </div>

@@ -1,3 +1,4 @@
+import { SafeIntegerUtil } from '../../../../shared/utils/safe-integer.util';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 
@@ -76,6 +77,8 @@ export class ConfigurationValidation {
 
     if (!config || !result || this.actionsBlocked || this.isBusy ||
         result.configurationId !== config.id ||
+        !SafeIntegerUtil.isValidVersion(config.version) ||
+        !SafeIntegerUtil.isValidVersion(result.version) ||
         result.version !== config.version || result.status !== config.status) {
       return null;
     }

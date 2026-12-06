@@ -1,5 +1,23 @@
+import type { MatchStage } from './match-schedule.model';
 
-import { MatchStage } from './match-schedule.model';
+// ==========================================
+// FIXTURE STATUS AND PARTICIPANT SOURCE TYPES
+// ==========================================
+
+export type MatchFixtureStatus =
+  | 'SCHEDULED'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'POSTPONED'
+  | 'CANCELLED'
+  | 'ABANDONED';
+
+export type ParticipantSourceType =
+  | 'TOURNAMENT_TEAM'
+  | 'GROUP_RANK'
+  | 'MATCH_WINNER'
+  | 'MATCH_LOSER'
+  | 'OVERALL_RANK';
 
 // ==========================================
 // 1. MATCH SCHEDULE TEAM DRAW RESPONSE
@@ -30,7 +48,7 @@ export interface MatchScheduleFixtureResponse {
   matchNumber: number;
   roundNumber: number;
   matchStage: MatchStage;
-  status: string;
+  status: MatchFixtureStatus;
 
   // Home team information
   homeTournamentTeamId: string | null;
@@ -45,6 +63,22 @@ export interface MatchScheduleFixtureResponse {
   awayTeamShortName: string | null;
   awayTeamLogoUrl: string | null;
   awayTeamSource: string | null;
+
+  // Group and structured participant references
+  tournamentGroupId: string | null;
+  tournamentGroupName: string | null;
+  homeSourceType: ParticipantSourceType | null;
+  homeSourceGroupId: string | null;
+  homeSourceGroupName: string | null;
+  homeSourceRank: number | null;
+  homeSourceMatchId: string | null;
+  homeSourceMatchNumber: number | null;
+  awaySourceType: ParticipantSourceType | null;
+  awaySourceGroupId: string | null;
+  awaySourceGroupName: string | null;
+  awaySourceRank: number | null;
+  awaySourceMatchId: string | null;
+  awaySourceMatchNumber: number | null;
 
   // Match scheduling information
   matchDate: string | null;

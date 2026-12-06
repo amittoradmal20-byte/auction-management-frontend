@@ -55,6 +55,7 @@ import { AuctionEdit } from './features/auctions/auction-edit/auction-edit';
 // =====================================
 
 import { authGuard } from './core/guards/auth-guard';
+import { unsavedChangesGuard } from './core/guards/unsaved-changes-guard';
 
 // =====================================
 // Tournament Groups
@@ -125,7 +126,9 @@ export const routes: Routes = [
 
       {
         path: 'tournament-groups/:configurationId',
-        component: TournamentGroupDetails
+        component: TournamentGroupDetails,
+        canDeactivate: [unsavedChangesGuard],
+        runGuardsAndResolvers: 'pathParamsChange'
       },
 
       // =====================================

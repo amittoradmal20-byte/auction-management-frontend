@@ -43,6 +43,9 @@ export type PlayoffFormat =
 
 export type MatchStage =
   | 'LEAGUE'
+  | 'ROUND_OF_32'
+  | 'ROUND_OF_16'
+  | 'QUARTERFINAL'
   | 'SEMIFINAL'
   | 'SEMIFINAL_1'
   | 'SEMIFINAL_2'

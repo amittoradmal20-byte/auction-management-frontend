@@ -23,6 +23,7 @@ export class GroupForm implements OnChanges {
   @Input() groups: readonly TournamentGroupResponse[] = [];
   @Input() editingGroup: TournamentGroupResponse | null = null;
   @Input() isSubmitting = false;
+  @Input() submissionBlocked = false;
   @Input() errorMessage = '';
   @Output() saveGroup = new EventEmitter<GroupFormValue>();
   @Output() cancelForm = new EventEmitter<void>();
@@ -120,7 +121,7 @@ export class GroupForm implements OnChanges {
   get isEditMode(): boolean { return this.editingGroup !== null; }
   get nameLength(): number { return this.groupForm.controls.name.value.length; }
   get descriptionLength(): number { return this.groupForm.controls.description.value.length; }
-  get canSubmit(): boolean { return !this.isSubmitting && this.groupForm.valid; }
+  get canSubmit(): boolean { return !this.isSubmitting && !this.submissionBlocked && this.groupForm.valid; }
 
   // =====================================
   // 7. SUBMIT AND CANCEL
@@ -139,6 +140,8 @@ export class GroupForm implements OnChanges {
   }
 
   cancel(): void {
-    if (!this.isSubmitting) this.cancelForm.emit();
+    if (this.isSubmitting) return;
+    if (this.groupForm.dirty && !window.confirm('Discard unsaved group changes?')) return;
+    this.cancelForm.emit();
   }
 }

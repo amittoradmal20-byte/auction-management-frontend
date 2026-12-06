@@ -189,3 +189,12 @@
     transition: none;
   }
 }
+
+// =====================================
+// 8. SEARCH AND FILTER CONTROLS
+// =====================================
+.allocation-filters {
+  background: #f8f9fa;
+  .form-label { font-size: 0.875rem; font-weight: 600; }
+  .form-control, .form-select { min-width: 0; }
+}

@@ -159,6 +159,12 @@ export class MatchScheduleDetails implements OnInit {
 
       LEAGUE: 'League',
 
+      ROUND_OF_32: 'Round of 32',
+
+      ROUND_OF_16: 'Round of 16',
+
+      QUARTERFINAL: 'Quarterfinal',
+
       SEMIFINAL: 'Semifinal',
 
       SEMIFINAL_1: 'Semifinal 1',

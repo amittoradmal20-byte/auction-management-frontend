@@ -15,7 +15,7 @@
   @if (snapshotError) {
     <div class="alert alert-danger" role="alert">{{ snapshotError }}</div>
   }
-  @if (snapshotChanged || submissionBlocked) {
+  @if (snapshotChanged || (submissionBlocked && !isSubmitting)) {
     <div class="alert alert-warning" role="alert">
       Saving is blocked. Review or copy your assignments before refreshing the configuration.
     </div>
@@ -88,8 +88,33 @@
       </button>
     </div>
   </div>
+  <div class="allocation-filters border rounded p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-12 col-md-5">
+        <label for="allocation-search" class="form-label">Search teams</label>
+        <input id="allocation-search" class="form-control" type="search" [(ngModel)]="searchTerm" placeholder="Team name or short name">
+      </div>
+      <div class="col-6 col-md-3">
+        <label for="allocation-status" class="form-label">Allocation status</label>
+        <select id="allocation-status" class="form-select" [(ngModel)]="allocationFilter">
+          <option value="ALL">All teams</option><option value="ALLOCATED">Allocated</option><option value="UNALLOCATED">Unallocated</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-4">
+        <label for="allocation-group" class="form-label">Group</label>
+        <select id="allocation-group" class="form-select" [(ngModel)]="groupFilter">
+          <option value="">All groups</option>
+          @for (group of orderedGroups; track $index) { <option [value]="group.id">{{ group.name }}</option> }
+        </select>
+      </div>
+    </div>
+    <div class="d-flex justify-content-between align-items-center mt-2 gap-2">
+      <small class="text-muted">Showing {{ visibleTeams.length }} of {{ totalEligibleTeams }} teams</small>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="resetFilters()">Reset filters</button>
+    </div>
+  </div>
   <div class="allocation-team-list border rounded mb-4">
-    @for (team of eligibleTeams; track $index) {
+    @for (team of visibleTeams; track team) {
       <div class="allocation-team-row row align-items-center g-2 mx-0 p-3 border-bottom">
         <div class="col-12 col-md-7 d-flex align-items-center gap-2">
           <i class="bi bi-shield text-secondary fs-4" aria-hidden="true"></i>
@@ -100,24 +125,28 @@
         </div>
         <div class="col-12 col-md-5">
           <label class="visually-hidden" [for]="'manual-team-' + $index">Group for {{ team.teamName }}</label>
-          <select #groupSelect class="form-select" [id]="'manual-team-' + $index"
+          <select class="form-select" [id]="'manual-team-' + $index"
                   [disabled]="controlsDisabled"
-                  (change)="assignTeam(team.tournamentTeamId, groupSelect.value)">
-            <option value="" [selected]="getAssignment(team.tournamentTeamId) === ''">Unallocated</option>
+                  [ngModel]="getAssignment(team.tournamentTeamId)"
+                  (ngModelChange)="assignTeam(team.tournamentTeamId, $event)">
+            <option value="">Unallocated</option>
             @for (group of orderedGroups; track $index) {
-              <option [value]="group.id" [selected]="getAssignment(team.tournamentTeamId) === group.id">{{ group.name }}</option>
+              <option [value]="group.id">{{ group.name }}</option>
             }
           </select>
         </div>
       </div>
     } @empty {
-      <div class="p-4 text-center text-muted">No eligible teams available.</div>
+      <div class="p-4 text-center text-muted">{{ totalEligibleTeams ? 'No teams match the selected filters.' : 'No eligible teams available.' }}</div>
     }
   </div>
 
   <!-- 5. Readiness indicators -->
   <div class="allocation-readiness border rounded p-3 mb-3" aria-live="polite">
     <h6>Allocation Readiness</h6>
+    @if (snapshotError || snapshotChanged) {
+      <p class="text-warning-emphasis mb-0">Readiness cannot be verified until the configuration is refreshed.</p>
+    } @else {
     <div [class.text-success]="allTeamsAllocated" [class.text-warning-emphasis]="!allTeamsAllocated">
       <i class="bi me-2" [ngClass]="allTeamsAllocated ? 'bi-check-circle' : 'bi-exclamation-circle'" aria-hidden="true"></i>
       {{ allTeamsAllocated ? 'All eligible teams allocated' : 'Not all eligible teams are allocated' }}
@@ -131,6 +160,7 @@
       {{ balancedGroupSizes ? 'Balanced group sizes' : 'Unequal group sizes (allowed)' }}
     </div>
     <small class="text-muted d-block mt-2">Incomplete allocations can be saved in DRAFT. Saving does not mark the configuration READY.</small>
+    }
   </div>
 
   <!-- 6. Save and cancel actions -->

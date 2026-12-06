@@ -20,6 +20,12 @@
     </div>
   }
 
+  @if (submissionBlocked && !isSubmitting) {
+    <div class="alert alert-warning py-2 small" role="status">
+      Saving is currently unavailable. Review the configuration status or refresh before retrying.
+    </div>
+  }
+
   <form [formGroup]="groupForm" (ngSubmit)="submitForm()" novalidate>
     <div class="row g-3">
       <!-- 3. Group Name -->
@@ -31,6 +37,7 @@
                formControlName="name" maxlength="100" required
                placeholder="e.g. Group E" autocomplete="off"
                aria-describedby="group-name-help group-name-error"
+               [attr.aria-invalid]="groupForm.controls.name.invalid && (groupForm.controls.name.dirty || groupForm.controls.name.touched)"
                [class.is-invalid]="groupForm.controls.name.invalid && (groupForm.controls.name.dirty || groupForm.controls.name.touched)" />
         <div id="group-name-help" class="form-text text-end">{{ nameLength }}/100</div>
         <div id="group-name-error" class="text-danger small" aria-live="polite">
@@ -54,6 +61,7 @@
         <input id="group-display-order" type="number" class="form-control"
                formControlName="displayOrder" min="1" max="2147483647" step="1" required
                aria-describedby="group-order-help group-order-error"
+               [attr.aria-invalid]="groupForm.controls.displayOrder.invalid && (groupForm.controls.displayOrder.dirty || groupForm.controls.displayOrder.touched)"
                [class.is-invalid]="groupForm.controls.displayOrder.invalid && (groupForm.controls.displayOrder.dirty || groupForm.controls.displayOrder.touched)" />
         <div id="group-order-help" class="form-text">Must be unique within this configuration.</div>
         <div id="group-order-error" class="text-danger small" aria-live="polite">
@@ -79,7 +87,8 @@
         <textarea id="group-description" class="form-control" formControlName="description"
                   rows="3" maxlength="500" placeholder="Enter group description"
                   aria-describedby="group-description-help group-description-error"
-                  [class.is-invalid]="groupForm.controls.description.invalid && (groupForm.controls.description.dirty || groupForm.controls.description.touched)"></textarea>
+                  [attr.aria-invalid]="groupForm.controls.description.invalid && (groupForm.controls.description.dirty || groupForm.controls.description.touched)"
+               [class.is-invalid]="groupForm.controls.description.invalid && (groupForm.controls.description.dirty || groupForm.controls.description.touched)"></textarea>
         <div id="group-description-help" class="form-text text-end">{{ descriptionLength }}/500</div>
         <div id="group-description-error" class="text-danger small" aria-live="polite">
           @if ((groupForm.controls.description.dirty || groupForm.controls.description.touched) && groupForm.controls.description.hasError('maxlength')) {

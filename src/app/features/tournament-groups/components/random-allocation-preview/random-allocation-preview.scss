@@ -155,3 +155,12 @@
     transition: none;
   }
 }
+
+// =====================================
+// 8. GROUP BALANCE ANALYSIS
+// =====================================
+.balance-analysis {
+  background: #f8fafc;
+  .progress { height: 8px; }
+  .row > * { min-width: 0; }
+}
