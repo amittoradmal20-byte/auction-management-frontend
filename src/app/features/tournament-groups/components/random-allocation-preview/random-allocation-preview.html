@@ -1,8 +1,8 @@
-<div class="random-allocation-preview">
+<div class="random-allocation-preview" [attr.aria-busy]="isBusy" aria-labelledby="random-preview-title">
   <!-- 1. HEADER AND ACTIONS -->
   <div class="preview-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
     <div>
-      <h5 class="mb-1"><i class="bi bi-shuffle me-2" aria-hidden="true"></i>Random Allocation Preview</h5>
+      <h5 id="random-preview-title" class="mb-1"><i class="bi bi-shuffle me-2" aria-hidden="true"></i>Random Allocation Preview</h5>
       <p class="text-muted mb-0">Review balanced team assignments before saving.</p>
     </div>
     <button type="button" class="btn btn-outline-primary" [disabled]="!canRegenerate" (click)="regenerate()">
@@ -20,7 +20,7 @@
   @if (errorMessage) {
     <div class="alert alert-danger" role="alert">{{ errorMessage }}</div>
   }
-  @if (submissionBlocked) {
+  @if (submissionBlocked && !isSubmitting) {
     <div class="alert alert-warning" role="alert">Operations are blocked. Close the preview and refresh the configuration before trying again.</div>
   }
   @if (!isLoading && !preview && !errorMessage) {
@@ -38,6 +38,7 @@
       <div class="alert alert-danger" role="alert">This preview is unsuccessful or inconsistent. Confirmation is unavailable.</div>
     }
 
+    @if (previewValid) {
     <!-- 3. ALLOCATION SUMMARY -->
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       <span class="badge text-bg-secondary">Not saved</span>
@@ -67,10 +68,31 @@
       <div class="progress-bar bg-success" [style.width.%]="allocationProgress"></div>
     </div>
 
+    <section class="balance-analysis border rounded p-3 mb-3" aria-label="Group balance analysis">
+      <h6>Group Balance Analysis</h6>
+      <div class="row g-2 mb-3">
+        @for (metric of [
+          { label: 'Minimum size', value: minimumGroupSize },
+          { label: 'Maximum size', value: maximumGroupSize },
+          { label: 'Size difference', value: groupSizeDifference }
+        ]; track metric.label) {
+          <div class="col-12 col-sm-4"><div class="border rounded p-2 h-100">
+            <div class="small text-muted">{{ metric.label }}</div>
+            <strong class="fs-5">{{ metric.value }}</strong>
+          </div></div>
+        }
+      </div>
+      @for (group of orderedGroups; track group.id) {
+        <div class="d-flex justify-content-between gap-2 small mb-1"><span class="text-break">{{ group.name }}</span><strong>{{ group.totalTeams }} teams</strong></div>
+        <div class="progress mb-2" aria-hidden="true"><div class="progress-bar bg-success" [style.width.%]="group.totalTeams * 100 / maximumGroupSize"></div></div>
+      }
+      <p class="text-success mb-0 small fw-semibold">{{ groupSizeDifference === 0 ? 'Perfectly balanced group sizes' : 'Balanced group sizes' }}</p>
+    </section>
+
     <!-- 4. GROUP-WISE PREVIEW -->
     <h6 class="mb-3">Group-wise Team Distribution</h6>
     <div class="row g-3 mb-3 preview-groups">
-      @for (group of orderedGroups; track $index) {
+      @for (group of orderedGroups; track group.id) {
         <div class="col-12 col-lg-6">
           <div class="preview-group-card border rounded p-3 h-100">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -81,7 +103,7 @@
               <p class="small text-muted text-break">{{ group.description }}</p>
             }
             <div class="list-group list-group-flush">
-              @for (team of getOrderedTeams(group); track $index) {
+              @for (team of getOrderedTeams(group); track team.tournamentTeamId) {
                 <div class="list-group-item px-0 d-flex align-items-center gap-2 preview-team-row">
                   <i class="bi bi-shield text-secondary" aria-hidden="true"></i>
                   <div class="text-break">
@@ -105,7 +127,8 @@
         <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Balanced group sizes, all eligible teams allocated and minimum group sizes satisfied.
       </div>
     }
-    @if (hasExistingAllocations) {
+    }
+    @if (hasExistingAllocations && previewValid) {
       <div class="alert alert-warning">
         Confirming this allocation will replace all {{ existingAllocatedTeams }} previously saved team assignments.
       </div>

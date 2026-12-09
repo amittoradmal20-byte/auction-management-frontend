@@ -1,5 +1,5 @@
 @if (configuration; as config) {
-  <section class="validation-panel" aria-label="Configuration readiness">
+  <section class="validation-panel" aria-label="Configuration readiness" [attr.aria-busy]="isBusy">
 
     <!-- 1. Header and lifecycle status -->
     <div class="validation-header d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
@@ -29,6 +29,16 @@
       </div>
     </div>
 
+    <div class="allocation-progress mb-3">
+      <div class="d-flex justify-content-between small mb-1">
+        <span>Eligible team allocation · {{ config.totalUnallocatedTeams }} unallocated</span>
+        <strong>{{ allocationProgress }}%</strong>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Eligible team allocation" [attr.aria-valuenow]="allocationProgress" aria-valuemin="0" aria-valuemax="100">
+        <div class="progress-bar bg-success" [style.width.%]="allocationProgress"></div>
+      </div>
+    </div>
+
     <!-- 3. Operation feedback and backend result -->
     @if (isBusy) {
       <div class="small text-muted mb-3 d-flex align-items-center gap-2" role="status">
@@ -46,9 +56,9 @@
       </div>
     }
 
-    <!-- 4. Backend readiness checklist -->
+    <!-- 4. Local and backend readiness checklist -->
     @if (isDraft || currentResult) {
-      <h6 class="mb-2">Readiness checklist</h6>
+      <h6 class="mb-2">{{ currentResult ? 'Backend readiness checklist' : 'Preliminary readiness checklist' }}</h6>
       <div class="row g-2 mb-3 readiness-grid">
         @for (check of readinessChecks; track check.label) {
           <div class="col-12 col-lg-6">
@@ -64,7 +74,7 @@
         }
       </div>
       @if (!currentResult && !isBusy) {
-        <p class="small text-muted">Run validation to obtain the current backend readiness checks.</p>
+        <p class="small text-muted">Local indicators are advisory. Run backend validation to confirm eligibility and readiness.</p>
       }
     }
 
@@ -80,6 +90,12 @@
         <div class="fw-semibold mb-1">Validation warnings</div>
         <ul class="mb-0 ps-3">@for (message of warnings; track $index) { <li>{{ message }}</li> }</ul>
       </div>
+    }
+
+    @if (isLocked) {
+      <div class="alert alert-info py-2 small" role="status">Group assignments are locked and read-only.</div>
+    } @else if (isReady && !currentResult) {
+      <div class="alert alert-info py-2 small" role="status">Configuration status is READY. Reopen before editing.</div>
     }
 
     <!-- 6. Lifecycle actions -->

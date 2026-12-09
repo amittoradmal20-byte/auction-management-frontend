@@ -164,3 +164,12 @@
   .validation-panel .btn { transition: none; }
   .validation-panel .spinner-border { animation: none; }
 }
+
+// ==========================================
+// 7. Allocation progress
+// ==========================================
+.allocation-progress {
+  .progress { height: .5rem; background: #e2e8f0; }
+  .progress-bar { transition: none; }
+  .small { gap: .5rem; flex-wrap: wrap; }
+}

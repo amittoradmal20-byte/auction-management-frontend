@@ -1,5 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, OnChanges } from '@angular/core';
+
+import { SafeIntegerUtil } from '../../../../shared/utils/safe-integer.util';
 
 import {
   TournamentGroupRandomAllocationPreviewResponse,
@@ -14,7 +16,7 @@ import {
   templateUrl: './random-allocation-preview.html',
   styleUrl: './random-allocation-preview.scss'
 })
-export class RandomAllocationPreview {
+export class RandomAllocationPreview implements OnChanges {
 
   // ==========================================
   // 1. COMPONENT INPUTS AND OUTPUTS
@@ -40,18 +42,16 @@ export class RandomAllocationPreview {
     return this.isLoading || this.isSubmitting;
   }
 
-  get orderedGroups(): TournamentGroupResponse[] {
-    return [...(this.preview?.groups ?? [])]
-      .sort((a, b) => a.displayOrder - b.displayOrder);
-  }
-
-  get warnings(): string[] {
-    return this.preview?.warnings ?? [];
-  }
-
-  get errors(): string[] {
-    return this.preview?.errors ?? [];
-  }
+  orderedGroups: TournamentGroupResponse[] = [];
+  warnings: string[] = [];
+  errors: string[] = [];
+  previewValid = false;
+  minimumGroupSize = 0;
+  maximumGroupSize = 0;
+  groupSizeDifference = 0;
+  totalLeagueMatches = 0;
+  allocationProgress = 0;
+  private orderedTeams = new Map<string, TournamentGroupTeamResponse[]>();
 
   get hasExistingAllocations(): boolean {
     return this.existingAllocatedTeams > 0;
@@ -60,9 +60,30 @@ export class RandomAllocationPreview {
   // ==========================================
   // 3. GROUP AND LEAGUE MATCH STATISTICS
   // ==========================================
+  ngOnChanges(): void {
+    const p = this.preview;
+    this.warnings = Array.isArray(p?.warnings) ? p.warnings.filter(v => typeof v === 'string') : [];
+    this.errors = Array.isArray(p?.errors) ? p.errors.filter(v => typeof v === 'string') : [];
+    this.previewValid = this.validatePreview();
+    this.orderedGroups = [];
+    this.orderedTeams.clear();
+    this.minimumGroupSize = this.maximumGroupSize = this.groupSizeDifference = 0;
+    this.totalLeagueMatches = this.allocationProgress = 0;
+    if (!p || !this.previewValid) return;
+    this.orderedGroups = [...p.groups].sort((a, b) => a.displayOrder - b.displayOrder);
+    this.minimumGroupSize = this.maximumGroupSize = this.orderedGroups[0].teams.length;
+    for (const group of this.orderedGroups) {
+      this.orderedTeams.set(group.id, [...group.teams].sort((a, b) => a.displayOrder - b.displayOrder));
+      this.minimumGroupSize = Math.min(this.minimumGroupSize, group.teams.length);
+      this.maximumGroupSize = Math.max(this.maximumGroupSize, group.teams.length);
+      this.totalLeagueMatches += this.getGroupLeagueMatches(group);
+    }
+    this.groupSizeDifference = this.maximumGroupSize - this.minimumGroupSize;
+    this.allocationProgress = 100;
+  }
 
   getOrderedTeams(group: TournamentGroupResponse): TournamentGroupTeamResponse[] {
-    return [...group.teams].sort((a, b) => a.displayOrder - b.displayOrder);
+    return this.orderedTeams.get(group.id) ?? [];
   }
 
   getGroupLeagueMatches(group: TournamentGroupResponse): number {
@@ -70,61 +91,48 @@ export class RandomAllocationPreview {
     return count * (count - 1) / 2;
   }
 
-  get totalLeagueMatches(): number {
-    return this.orderedGroups.reduce(
-      (total, group) => total + this.getGroupLeagueMatches(group), 0
-    );
-  }
-
-  get allocationProgress(): number {
-    const total = this.preview?.totalEligibleTeams ?? 0;
-    return total > 0
-      ? Math.round((this.preview!.totalAllocatedTeams / total) * 100)
-      : 0;
-  }
-
   // ==========================================
   // 4. PREVIEW CONSISTENCY CHECKS
   // ==========================================
-
-  get previewValid(): boolean {
+  private validatePreview(): boolean {
     const p = this.preview;
-    if (!p || !p.previewSuccessful || this.errors.length > 0 ||
-        !p.balancedGroupSizes || !Number.isSafeInteger(p.randomSeed) ||
-        !Number.isSafeInteger(p.expectedVersion) || p.expectedVersion < 0 ||
-        p.totalGroups < 2 || p.groups.length !== p.totalGroups ||
-        p.totalUnallocatedTeams !== 0 ||
-        p.totalAllocatedTeams !== p.totalEligibleTeams) {
-      return false;
-    }
+    if (!p || p.previewSuccessful !== true || p.balancedGroupSizes !== true ||
+        typeof p.configurationId !== 'string' || !p.configurationId.trim() ||
+        !Array.isArray(p.errors) || p.errors.length !== 0 ||
+        !Array.isArray(p.warnings) || !p.warnings.every(v => typeof v === 'string') ||
+        !SafeIntegerUtil.isValidRandomSeed(p.randomSeed) ||
+        !SafeIntegerUtil.isValidVersion(p.expectedVersion) ||
+        !SafeIntegerUtil.isValidVersion(p.totalGroups) || p.totalGroups < 2 ||
+        !Array.isArray(p.groups) || p.groups.length !== p.totalGroups ||
+        !SafeIntegerUtil.isValidVersion(p.totalEligibleTeams) ||
+        p.totalUnallocatedTeams !== 0 || p.totalAllocatedTeams !== p.totalEligibleTeams) return false;
 
     const groupIds = new Set<string>();
+    const groupOrders = new Set<number>();
     const teamIds = new Set<string>();
-    const sizes: number[] = [];
-
+    let min = Infinity, max = 0;
     for (const group of p.groups) {
-      if (!group.id || groupIds.has(group.id) ||
+      if (!group || typeof group.id !== 'string' || !group.id.trim() || groupIds.has(group.id) ||
+          typeof group.name !== 'string' || !group.name.trim() ||
           group.configurationId !== p.configurationId ||
-          group.teams.length !== group.totalTeams || group.totalTeams < 2) {
-        return false;
-      }
+          !Number.isSafeInteger(group.displayOrder) || group.displayOrder < 1 || groupOrders.has(group.displayOrder) ||
+          !Array.isArray(group.teams) || group.teams.length !== group.totalTeams || group.totalTeams < 2) return false;
       groupIds.add(group.id);
-      sizes.push(group.teams.length);
+      groupOrders.add(group.displayOrder);
+      min = Math.min(min, group.teams.length);
+      max = Math.max(max, group.teams.length);
       const orders = new Set<number>();
       for (const team of group.teams) {
-        if (!team.tournamentTeamId || teamIds.has(team.tournamentTeamId) ||
+        if (!team || typeof team.tournamentTeamId !== 'string' || !team.tournamentTeamId.trim() ||
+            teamIds.has(team.tournamentTeamId) || typeof team.teamName !== 'string' ||
             team.groupId !== group.id || team.configurationId !== p.configurationId ||
             team.status !== 'ACTIVE' || !Number.isInteger(team.displayOrder) ||
-            team.displayOrder < 1 || orders.has(team.displayOrder)) {
-          return false;
-        }
+            team.displayOrder < 1 || team.displayOrder > group.teams.length || orders.has(team.displayOrder)) return false;
         teamIds.add(team.tournamentTeamId);
         orders.add(team.displayOrder);
       }
     }
-
-    return teamIds.size === p.totalEligibleTeams &&
-      Math.max(...sizes) - Math.min(...sizes) <= 1;
+    return teamIds.size === p.totalEligibleTeams && max - min <= 1;
   }
 
   // ==========================================

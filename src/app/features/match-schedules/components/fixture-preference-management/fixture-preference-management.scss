@@ -1,0 +1,945 @@
+
+// ==========================================
+// 1. COMPONENT HOST
+// ==========================================
+
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+
+// ==========================================
+// 2. MAIN CONTAINER
+// ==========================================
+
+.fixture-preference-container {
+  background: var(--bs-body-bg, #ffffff);
+  border: 1px solid var(--bs-border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+
+// ==========================================
+// 3. SECTION HEADER
+// ==========================================
+
+.preference-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.preference-header-content {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+
+  h5 {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--bs-emphasis-color);
+  }
+
+  p {
+    line-height: 1.6;
+  }
+}
+
+.preference-header-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: rgba(var(--bs-primary-rgb), 0.1);
+  color: var(--bs-primary);
+  font-size: 1.35rem;
+}
+
+.preference-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .btn {
+    white-space: nowrap;
+    font-weight: 500;
+  }
+}
+
+
+// ==========================================
+// 4. PREFERENCE SUMMARY CARDS
+// ==========================================
+
+.preference-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  min-height: 90px;
+  padding: 16px;
+  background: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 10px;
+}
+
+.preference-stat-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  font-size: 1.2rem;
+}
+
+.league-icon {
+  background: rgba(var(--bs-primary-rgb), 0.12);
+  color: var(--bs-primary);
+}
+
+.mandatory-icon {
+  background: rgba(var(--bs-danger-rgb), 0.1);
+  color: var(--bs-danger);
+}
+
+.best-effort-icon {
+  background: rgba(var(--bs-success-rgb), 0.12);
+  color: var(--bs-success);
+}
+
+.preference-stat-label {
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+
+.preference-stat-value {
+  color: var(--bs-emphasis-color);
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+
+// ==========================================
+// 5. LOADING STATE
+// ==========================================
+
+.preference-loading {
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  .spinner-border {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+
+// ==========================================
+// 6. READ-ONLY STATE
+// ==========================================
+
+.preference-readonly-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 8px;
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-secondary-color);
+
+  > i {
+    font-size: 1.1rem;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  strong {
+    display: block;
+    color: var(--bs-emphasis-color);
+    margin-bottom: 4px;
+    font-size: 0.9rem;
+  }
+
+  p {
+    line-height: 1.6;
+  }
+}
+
+
+// ==========================================
+// 7. ADD / EDIT FORM PANEL
+// ==========================================
+
+.preference-form-panel {
+  padding: 20px;
+  background: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 10px;
+
+  fieldset {
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+
+  fieldset:disabled {
+    opacity: 0.75;
+  }
+}
+
+.preference-form-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--bs-border-color);
+
+  h6 {
+    font-weight: 700;
+    color: var(--bs-emphasis-color);
+  }
+
+  p {
+    line-height: 1.6;
+  }
+
+  .btn-close {
+    flex-shrink: 0;
+  }
+}
+
+
+// ==========================================
+// 8. FORM CONTROLS
+// ==========================================
+
+.preference-form-panel {
+
+  .form-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--bs-emphasis-color);
+    margin-bottom: 8px;
+  }
+
+  .form-control,
+  .form-select {
+    min-height: 42px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    transition:
+      border-color 0.15s ease-in-out,
+      box-shadow 0.15s ease-in-out;
+
+    &:focus {
+      border-color: var(--bs-primary);
+      box-shadow:
+        0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.12);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+    }
+  }
+
+  .form-control.is-invalid,
+  .form-select.is-invalid {
+    border-color: var(--bs-danger);
+  }
+
+  .form-control.is-invalid:focus,
+  .form-select.is-invalid:focus {
+    box-shadow:
+      0 0 0 0.2rem rgba(var(--bs-danger-rgb), 0.12);
+  }
+
+  .form-text {
+    font-size: 0.8rem;
+    line-height: 1.6;
+    margin-top: 6px;
+  }
+
+  .invalid-feedback {
+    font-size: 0.8rem;
+  }
+
+  input[type='number'] {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+
+// ==========================================
+// 9. AVAILABLE MATCH POSITION INFORMATION
+// ==========================================
+
+.preference-position-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.18);
+  border-radius: 8px;
+  background: rgba(var(--bs-primary-rgb), 0.06);
+  color: var(--bs-primary-text-emphasis);
+  font-size: 0.85rem;
+  line-height: 1.6;
+
+  > i {
+    flex-shrink: 0;
+    font-size: 1rem;
+    margin-top: 2px;
+  }
+
+  strong {
+    font-weight: 700;
+  }
+
+  small {
+    color: var(--bs-secondary-color);
+  }
+}
+
+
+// ==========================================
+// 10. MANDATORY / BEST EFFORT PRIORITY
+// ==========================================
+
+.preference-priority-panel {
+  padding: 16px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 8px;
+  background: var(--bs-body-bg);
+
+  .form-check {
+    margin-bottom: 0;
+  }
+
+  .form-check-input {
+    cursor: pointer;
+
+    &:checked {
+      background-color: var(--bs-primary);
+      border-color: var(--bs-primary);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+    }
+  }
+
+  .form-check-label {
+    color: var(--bs-emphasis-color);
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+
+  .small {
+    line-height: 1.6;
+  }
+}
+
+
+// ==========================================
+// 11. FORM ACTION BUTTONS
+// ==========================================
+
+.preference-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  .btn {
+    min-width: 110px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    border-radius: 7px;
+    padding: 9px 16px;
+  }
+}
+
+
+// ==========================================
+// 12. DELETE CONFIRMATION PANEL
+// ==========================================
+
+.preference-delete-panel {
+  padding: 20px;
+  border: 1px solid rgba(var(--bs-danger-rgb), 0.25);
+  border-radius: 10px;
+  background: rgba(var(--bs-danger-rgb), 0.05);
+
+  h6 {
+    color: var(--bs-danger-text-emphasis);
+    font-weight: 700;
+  }
+
+  p {
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+
+  .fw-semibold {
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+  }
+}
+
+.preference-delete-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: rgba(var(--bs-danger-rgb), 0.12);
+  color: var(--bs-danger);
+  font-size: 1.2rem;
+}
+
+
+// ==========================================
+// 13. SAVED PREFERENCES SECTION
+// ==========================================
+
+.saved-preferences-section {
+
+  h6 {
+    color: var(--bs-emphasis-color);
+    font-weight: 700;
+    font-size: 0.95rem;
+  }
+
+  > .d-flex > .badge {
+    font-size: 0.75rem;
+    padding: 6px 9px;
+    border-radius: 6px;
+  }
+}
+
+
+// ==========================================
+// 14. EMPTY AND UNVERIFIED STATES
+// ==========================================
+
+.preference-empty-state {
+  padding: 32px 20px;
+  text-align: center;
+  background: var(--bs-tertiary-bg);
+  border: 1px dashed var(--bs-border-color);
+  border-radius: 10px;
+
+  h6 {
+    color: var(--bs-emphasis-color);
+    font-weight: 600;
+  }
+
+  p {
+    max-width: 460px;
+    margin-left: auto;
+    margin-right: auto;
+    line-height: 1.7;
+  }
+
+  > i {
+    color: var(--bs-secondary-color);
+  }
+}
+
+.preference-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: rgba(var(--bs-primary-rgb), 0.08);
+  color: var(--bs-primary);
+  font-size: 1.6rem;
+}
+
+
+// ==========================================
+// 15. SAVED PREFERENCE CARD
+// ==========================================
+
+.saved-preference-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 10px;
+  background: var(--bs-body-bg);
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.03);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+
+  &:hover {
+    border-color: rgba(var(--bs-primary-rgb), 0.3);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  }
+}
+
+
+// ==========================================
+// 16. SAVED PREFERENCE CARD HEADER
+// ==========================================
+
+.saved-preference-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--bs-border-color);
+
+  .badge {
+    padding: 6px 9px;
+    border-radius: 5px;
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+}
+
+.preference-group-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--bs-primary);
+  font-size: 0.85rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+
+// ==========================================
+// 17. TEAM MATCHUP
+// ==========================================
+
+.preference-matchup {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr)
+    auto
+    minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 22px 0;
+}
+
+.preference-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  text-align: center;
+}
+
+.preference-team-symbol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  padding: 5px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.15);
+  background: rgba(var(--bs-primary-rgb), 0.08);
+  color: var(--bs-primary);
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.preference-team-name {
+  width: 100%;
+  color: var(--bs-emphasis-color);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.preference-versus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
+  color: var(--bs-secondary-color);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+
+// ==========================================
+// 18. PREFERRED MATCH POSITION DISPLAY
+// ==========================================
+
+.preference-position-display {
+  padding: 14px 12px;
+  margin-top: auto;
+  text-align: center;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.15);
+  border-radius: 8px;
+  background: rgba(var(--bs-primary-rgb), 0.06);
+
+  .small {
+    font-size: 0.75rem;
+  }
+}
+
+.preference-position-value {
+  color: var(--bs-primary-text-emphasis);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+
+// ==========================================
+// 19. SAVED PREFERENCE CARD FOOTER
+// ==========================================
+
+.saved-preference-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bs-border-color);
+
+  > .small {
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+}
+
+.saved-preference-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  .btn {
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+}
+
+
+// ==========================================
+// 20. FIXTURE GENERATION INFORMATION
+// ==========================================
+
+.preference-generation-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid rgba(var(--bs-primary-rgb), 0.15);
+  border-radius: 8px;
+  background: rgba(var(--bs-primary-rgb), 0.05);
+
+  > i {
+    flex-shrink: 0;
+    color: var(--bs-primary);
+    font-size: 1.25rem;
+    margin-top: 2px;
+  }
+
+  strong {
+    color: var(--bs-emphasis-color);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  p {
+    color: var(--bs-secondary-color);
+    line-height: 1.7;
+  }
+}
+
+
+// ==========================================
+// 21. ALERT AND BUTTON STATES
+// ==========================================
+
+.fixture-preference-container {
+
+  .alert {
+    border-radius: 8px;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  .btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .btn:focus-visible,
+  .btn-close:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 3px;
+  }
+}
+
+
+// ==========================================
+// 22. TABLET RESPONSIVE STYLING
+// ==========================================
+
+@media (max-width: 991.98px) {
+
+  .fixture-preference-container {
+    padding: 20px;
+  }
+
+  .preference-stat-card {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .preference-stat-icon {
+    width: 38px;
+    height: 38px;
+    font-size: 1rem;
+  }
+
+  .preference-stat-value {
+    font-size: 1.45rem;
+  }
+
+  .preference-form-panel {
+    padding: 18px;
+  }
+}
+
+
+// ==========================================
+// 23. MOBILE RESPONSIVE STYLING
+// ==========================================
+
+@media (max-width: 575.98px) {
+
+  .fixture-preference-container {
+    padding: 14px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+  }
+
+  .preference-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .preference-header-content {
+    align-items: flex-start;
+    gap: 10px;
+
+    h5 {
+      font-size: 1rem;
+    }
+
+    p {
+      font-size: 0.8rem;
+    }
+  }
+
+  .preference-header-icon {
+    width: 38px;
+    height: 38px;
+    font-size: 1.1rem;
+    border-radius: 8px;
+  }
+
+  .preference-header-actions {
+    width: 100%;
+
+    .btn {
+      flex: 1;
+      min-height: 38px;
+    }
+  }
+
+  .preference-stat-card {
+    min-height: 78px;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .preference-stat-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 0.9rem;
+  }
+
+  .preference-stat-label {
+    font-size: 0.72rem;
+  }
+
+  .preference-stat-value {
+    font-size: 1.25rem;
+  }
+
+  .preference-form-panel,
+  .preference-delete-panel {
+    padding: 14px;
+  }
+
+  .preference-form-actions {
+    gap: 8px;
+
+    .btn {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 10px;
+    }
+  }
+
+  .saved-preference-card {
+    padding: 12px;
+  }
+
+  .preference-matchup {
+    gap: 8px;
+    padding: 18px 0;
+  }
+
+  .preference-team-symbol {
+    width: 46px;
+    height: 46px;
+    font-size: 0.85rem;
+  }
+
+  .preference-team-name {
+    font-size: 0.82rem;
+  }
+
+  .preference-versus {
+    width: 26px;
+    height: 26px;
+    font-size: 0.65rem;
+  }
+
+  .preference-position-value {
+    font-size: 1rem;
+  }
+
+  .saved-preference-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .saved-preference-actions {
+    width: 100%;
+
+    .btn {
+      flex: 1;
+      min-height: 34px;
+    }
+  }
+
+  .preference-empty-state {
+    padding: 24px 12px;
+  }
+
+  .preference-generation-note {
+    padding: 12px;
+    gap: 8px;
+  }
+}
+
+
+// ==========================================
+// 24. EXTRA SMALL MOBILE SCREENS
+// ==========================================
+
+@media (max-width: 359.98px) {
+
+  .preference-stat-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .preference-header-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .preference-form-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .preference-team-name {
+    font-size: 0.78rem;
+  }
+}
+
+
+// ==========================================
+// 25. REDUCED MOTION ACCESSIBILITY
+// ==========================================
+
+@media (prefers-reduced-motion: reduce) {
+
+  .saved-preference-card,
+  .form-control,
+  .form-select,
+  .btn {
+    transition: none;
+  }
+}

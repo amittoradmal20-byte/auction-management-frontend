@@ -1,3 +1,4 @@
+
 import { Routes } from '@angular/router';
 
 import { MainLayoutComponent } from './layout/main-layout/main-layout';
@@ -55,6 +56,7 @@ import { AuctionEdit } from './features/auctions/auction-edit/auction-edit';
 // =====================================
 
 import { authGuard } from './core/guards/auth-guard';
+import { unsavedChangesGuard } from './core/guards/unsaved-changes-guard';
 
 // =====================================
 // Tournament Groups
@@ -125,23 +127,30 @@ export const routes: Routes = [
 
       {
         path: 'tournament-groups/:configurationId',
-        component: TournamentGroupDetails
+        component: TournamentGroupDetails,
+        canDeactivate: [unsavedChangesGuard],
+        runGuardsAndResolvers: 'pathParamsChange'
       },
 
       // =====================================
       // Match Schedule Routes
       // =====================================
+
       {
         path: 'match-schedules',
         component: MatchSchedules
       },
+
       {
         path: 'match-schedules/create',
         component: MatchScheduleCreate
       },
+
       {
         path: 'match-schedules/:id',
-        component: MatchScheduleDetails
+        component: MatchScheduleDetails,
+        canDeactivate: [unsavedChangesGuard],
+        runGuardsAndResolvers: 'pathParamsChange'
       },
 
       // =====================================
