@@ -25,12 +25,13 @@ import {
 
 import { SecureImage } from '../../../shared/components/secure-image/secure-image';
 
+import { FixturePreferenceManagement } from '../components/fixture-preference-management/fixture-preference-management';
 import { ManualKnockoutMapping } from '../components/manual-knockout-mapping/manual-knockout-mapping';
 
 @Component({
   selector: 'app-match-schedule-details',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, SecureImage, ManualKnockoutMapping],
+  imports: [CommonModule, FormsModule, RouterLink, SecureImage, ManualKnockoutMapping, FixturePreferenceManagement],
   templateUrl: './match-schedule-details.html',
   styleUrl: './match-schedule-details.scss'
 })
@@ -62,6 +63,10 @@ export class MatchScheduleDetails implements OnInit, OnDestroy {
   knockoutMappingDirty = false;
   knockoutMappingBusy = false;
   knockoutConfigurationVerified = false;
+  fixturePreferenceDirty = false;
+  fixturePreferenceBusy = false;
+  fixturePreferencesVerified = false;
+  fixturesVerified = false;
   generationRefreshRequired = false;
   scheduleId = '';
 
@@ -679,6 +684,8 @@ export class MatchScheduleDetails implements OnInit, OnDestroy {
       this.fixtures = [];
       this.knockoutMappingDirty = this.knockoutMappingBusy = false;
       this.knockoutConfigurationVerified = false;
+      this.fixturePreferenceDirty = this.fixturePreferenceBusy = false;
+      this.fixturePreferencesVerified = this.fixturesVerified = false;
       this.generationRefreshRequired = false;
       this.generationErrorMessage = this.generationSuccessMessage = '';
       if (!this.scheduleId) {
@@ -695,13 +702,14 @@ export class MatchScheduleDetails implements OnInit, OnDestroy {
 
   loadSchedule(scheduleId: string): void {
 
-    if (this.destroyed || !scheduleId || scheduleId !== this.scheduleId || this.knockoutMappingDirty || this.knockoutMappingBusy || this.generating) {
+    if (this.destroyed || !scheduleId || scheduleId !== this.scheduleId || this.knockoutMappingDirty || this.knockoutMappingBusy || this.fixturePreferenceDirty || this.fixturePreferenceBusy || this.generating) {
       return;
     }
 
     this.scheduleLoad?.unsubscribe();
     this.fixtureLoad?.unsubscribe();
     this.knockoutConfigurationVerified = false;
+    this.fixturePreferencesVerified = this.fixturesVerified = false;
     this.cancelPdfOperations();
     this.loadingFixtures = false;
     this.loading = true;
@@ -756,7 +764,8 @@ export class MatchScheduleDetails implements OnInit, OnDestroy {
 
   loadGeneratedData(scheduleId: string): void {
 
-    if (this.destroyed || !scheduleId || scheduleId !== this.scheduleId) return;
+    if (this.destroyed || !scheduleId || scheduleId !== this.scheduleId || this.fixturePreferenceBusy || this.fixturePreferenceDirty || this.knockoutMappingBusy || this.knockoutMappingDirty || this.generating) return;
+    this.fixturesVerified = false;
     this.cancelPdfOperations();
 
     this.fixtureLoad?.unsubscribe();
@@ -783,6 +792,12 @@ export class MatchScheduleDetails implements OnInit, OnDestroy {
 
       next: response => {
 
+          if (!Array.isArray(response.teamDraws) || !Array.isArray(response.fixtures)) {
+            this.fixtureErrorMessage = 'Unexpected generated data response. Please retry.';
+            this.loadingFixtures = false;
+            this.cdr.markForCheck();
+            return;
+          }
         this.teamDraws = [...response.teamDraws]
 
           .sort(
@@ -795,6 +810,7 @@ export class MatchScheduleDetails implements OnInit, OnDestroy {
             (a, b) => a.matchNumber - b.matchNumber
           );
 
+          this.fixturesVerified = true;
         this.loadingFixtures = false;
 
       },
@@ -907,6 +923,7 @@ export class MatchScheduleDetails implements OnInit, OnDestroy {
       !this.generating &&
       !this.knockoutMappingBusy &&
       !this.knockoutMappingDirty &&
+      !this.fixturePreferenceBusy && !this.fixturePreferenceDirty &&
       !this.downloadingPdf &&
       !this.pdfShareBusy &&
       !this.preparedPdf &&
@@ -1094,7 +1111,8 @@ export class MatchScheduleDetails implements OnInit, OnDestroy {
 
   get knockoutActionsBlocked(): boolean {
     return this.loading || this.loadingFixtures || this.generating || this.downloadingPdf ||
-      this.pdfShareBusy || !!this.preparedPdf || !!this.errorMessage;
+      this.pdfShareBusy || !!this.preparedPdf || !!this.errorMessage ||
+      this.fixturePreferenceBusy || this.fixturePreferenceDirty;
   }
 
   // Verified league results are not yet available from the backend.
@@ -1122,7 +1140,7 @@ export class MatchScheduleDetails implements OnInit, OnDestroy {
     // Reload only after the child's deferred busy/dirty notifications settle.
     queueMicrotask(() => queueMicrotask(() => {
       if (!this.destroyed && revision === this.scheduleRevision &&
-          this.scheduleId === response.matchScheduleId && !this.knockoutMappingBusy && !this.knockoutMappingDirty) {
+          this.scheduleId === response.matchScheduleId && !this.knockoutMappingBusy && !this.knockoutMappingDirty && !this.fixturePreferenceBusy && !this.fixturePreferenceDirty) {
         this.loadSchedule(this.scheduleId);
       }
     }));
@@ -1186,26 +1204,69 @@ export class MatchScheduleDetails implements OnInit, OnDestroy {
 
   get canGenerateWithKnockoutMapping(): boolean { return !this.knockoutGenerationBlockedReason; }
 
+  get fixturePreferenceActionsBlocked(): boolean {
+    return this.loading || this.loadingFixtures || this.generating || this.downloadingPdf ||
+      this.pdfShareBusy || !!this.preparedPdf || !!this.errorMessage || !!this.fixtureErrorMessage ||
+      this.generationRefreshRequired || this.knockoutMappingBusy || this.knockoutMappingDirty;
+  }
+
+  // Defer child lifecycle notifications to avoid changing checked parent bindings.
+  private deferPreferenceState(update: () => void): void {
+    const revision = this.scheduleRevision;
+    queueMicrotask(() => {
+      if (this.destroyed || revision !== this.scheduleRevision) return;
+      update();
+      this.cdr.markForCheck();
+    });
+  }
+
+  onFixturePreferenceDirtyChanged(value: boolean): void {
+    this.deferPreferenceState(() => this.fixturePreferenceDirty = value);
+  }
+
+  onFixturePreferenceBusyChanged(value: boolean): void {
+    this.deferPreferenceState(() => this.fixturePreferenceBusy = value);
+  }
+
+  onFixturePreferenceVerificationChanged(value: boolean): void {
+    this.deferPreferenceState(() => this.fixturePreferencesVerified = value);
+  }
+
+  onFixturePreferencesChanged(): void {
+    this.deferPreferenceState(() => this.clearPreparedPdf());
+  }
+
+  get fixturePreferenceGenerationBlockedReason(): string {
+    if (this.schedule?.competitionFormat !== 'GROUP_BASED_LEAGUE') return '';
+    if (this.fixturePreferenceBusy || this.fixturePreferenceDirty) return 'Complete or discard fixture preference changes first.';
+    if (!this.fixturePreferencesVerified) return 'Verify saved fixture preferences before generating fixtures.';
+    return '';
+  }
+
+  get generationBlockedReason(): string {
+    return this.knockoutGenerationBlockedReason || this.fixturePreferenceGenerationBlockedReason;
+  }
+
   get canGenerateFixtures(): boolean {
     return !!this.schedule && this.schedule.status === 'DRAFT' &&
       (this.schedule.totalMatches ?? 0) === 0 && this.fixtures.length === 0 &&
-      !this.fixtureErrorMessage && !this.knockoutActionsBlocked && this.canGenerateWithKnockoutMapping;
+      !this.fixtureErrorMessage && this.fixturesVerified && !this.knockoutActionsBlocked && !this.generationBlockedReason;
   }
 
   // =====================================
   // 22. UNSAVED CHANGES AND NAVIGATION PROTECTION
   // =====================================
 
-  get hasUnsavedChanges(): boolean { return this.knockoutMappingDirty; }
+  get hasUnsavedChanges(): boolean { return this.knockoutMappingDirty || this.fixturePreferenceDirty; }
 
   canDeactivate(): boolean {
-    if (this.generating || this.knockoutMappingBusy) return false;
-    return !this.hasUnsavedChanges || window.confirm('Discard unsaved knockout mapping changes?');
+    if (this.generating || this.knockoutMappingBusy || this.fixturePreferenceBusy) return false;
+    return !this.hasUnsavedChanges || window.confirm('Discard unsaved schedule configuration changes?');
   }
 
   @HostListener('window:beforeunload', ['$event'])
   beforeUnload(event: BeforeUnloadEvent): void {
-    if (this.hasUnsavedChanges || this.knockoutMappingBusy || this.generating) {
+    if (this.hasUnsavedChanges || this.knockoutMappingBusy || this.fixturePreferenceBusy || this.generating) {
       event.preventDefault();
       event.returnValue = '';
     }

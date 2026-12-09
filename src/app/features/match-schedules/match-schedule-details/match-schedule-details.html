@@ -109,7 +109,7 @@
           <label for="pdf-team" class="form-label">Select Team</label>
           <select id="pdf-team" class="form-select"
             [(ngModel)]="pdfTeamId"
-            [disabled]="knockoutMappingBusy || knockoutMappingDirty || downloadingPdf || pdfShareBusy || loadingFixtures || generating || !!fixtureErrorMessage">
+            [disabled]="fixturePreferenceBusy || fixturePreferenceDirty || knockoutMappingBusy || knockoutMappingDirty || downloadingPdf || pdfShareBusy || loadingFixtures || generating || !!fixtureErrorMessage">
             <option value="ALL">All Teams</option>
             @for (draw of teamDraws; track draw.tournamentTeamId) {
               <option [value]="draw.tournamentTeamId">{{ draw.teamName }}</option>
@@ -120,7 +120,7 @@
           <label for="pdf-date" class="form-label">Select Match Date</label>
           <select id="pdf-date" class="form-select"
             [(ngModel)]="pdfMatchDate"
-            [disabled]="knockoutMappingBusy || knockoutMappingDirty || downloadingPdf || pdfShareBusy || loadingFixtures || generating || !!fixtureErrorMessage">
+            [disabled]="fixturePreferenceBusy || fixturePreferenceDirty || knockoutMappingBusy || knockoutMappingDirty || downloadingPdf || pdfShareBusy || loadingFixtures || generating || !!fixtureErrorMessage">
             <option value="ALL">All Dates</option>
             @for (day of fixtureDates; track day) {
               <option [value]="day">{{ day | date:'dd MMM yyyy' }}</option>
@@ -140,7 +140,7 @@
       </div>
       <div class="pdf-export-actions d-flex flex-wrap justify-content-end gap-2 mt-3">
         <button type="button" class="btn btn-outline-secondary pdf-reset"
-          [disabled]="knockoutMappingBusy || knockoutMappingDirty || downloadingPdf || pdfShareBusy || loadingFixtures || generating"
+          [disabled]="fixturePreferenceBusy || fixturePreferenceDirty || knockoutMappingBusy || knockoutMappingDirty || downloadingPdf || pdfShareBusy || loadingFixtures || generating"
           (click)="resetPdfFilters()">
           <i class="bi bi-arrow-counterclockwise me-2"></i>Reset
         </button>
@@ -341,6 +341,19 @@
           }
         </div>
       </section>
+      <!-- Preferred league match positions -->
+      <div class="mb-4">
+        <app-fixture-preference-management
+          [schedule]="item"
+          [actionsBlocked]="fixturePreferenceActionsBlocked"
+          [fixturesVerified]="fixturesVerified"
+          [generatedFixtureCount]="totalMatches"
+          (preferencesChanged)="onFixturePreferencesChanged()"
+          (dirtyStateChanged)="onFixturePreferenceDirtyChanged($event)"
+          (busyStateChanged)="onFixturePreferenceBusyChanged($event)"
+          (verificationChanged)="onFixturePreferenceVerificationChanged($event)">
+        </app-fixture-preference-management>
+      </div>
       @if (showManualKnockoutMapping) {
         <div class="manual-knockout-panel mb-4">
           <app-manual-knockout-mapping
@@ -529,11 +542,11 @@
 
       </div>
 
-      @if (item.status === 'DRAFT' && (item.totalMatches ?? 0) === 0 && knockoutGenerationBlockedReason) {
+      @if (item.status === 'DRAFT' && (item.totalMatches ?? 0) === 0 && generationBlockedReason) {
         <div class="alert alert-warning" role="status">
-          <i class="bi bi-info-circle me-2" aria-hidden="true"></i>{{ knockoutGenerationBlockedReason }}
+          <i class="bi bi-info-circle me-2" aria-hidden="true"></i>{{ generationBlockedReason }}
           @if (generationRefreshRequired) {
-            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" [disabled]="knockoutMappingBusy || knockoutMappingDirty || generating" (click)="loadSchedule(scheduleId)">Refresh schedule</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" [disabled]="fixturePreferenceBusy || fixturePreferenceDirty || knockoutMappingBusy || knockoutMappingDirty || generating" (click)="loadSchedule(scheduleId)">Refresh schedule</button>
           }
         </div>
       }
@@ -556,7 +569,7 @@
           <button
             type="button"
             class="btn btn-sm btn-outline-danger ms-2"
-            [disabled]="knockoutMappingBusy || knockoutMappingDirty || generating"
+            [disabled]="fixturePreferenceBusy || fixturePreferenceDirty || knockoutMappingBusy || knockoutMappingDirty || generating"
             (click)="loadGeneratedData(scheduleId)">
             Retry
           </button>

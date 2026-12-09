@@ -1,0 +1,1319 @@
+
+<section
+  class="fixture-preference-container"
+  aria-labelledby="fixture-preference-heading">
+
+  <!-- =====================================
+       1. SECTION HEADER
+  ====================================== -->
+
+  <div class="preference-header">
+
+    <div class="preference-header-content">
+
+      <div class="preference-header-icon">
+        <i class="bi bi-sliders" aria-hidden="true"></i>
+      </div>
+
+      <div>
+
+        <h5 id="fixture-preference-heading"
+            class="mb-1">
+
+          Preferred Match Positions
+
+        </h5>
+
+        <p class="text-muted small mb-0">
+
+          Configure optional league match position
+          preferences before generating fixtures.
+
+        </p>
+
+      </div>
+
+    </div>
+
+    <div class="preference-header-actions">
+
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        [disabled]="busy || dirty || actionsBlocked || formVisible || !!pendingDeletePreference"
+        (click)="loadPreferences()">
+
+        <i class="bi bi-arrow-clockwise me-1"
+           aria-hidden="true"></i>
+
+        Refresh
+
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        [disabled]="!canEdit || formVisible || !!pendingDeletePreference"
+        (click)="openAddForm()">
+
+        <i class="bi bi-plus-lg me-1"
+           aria-hidden="true"></i>
+
+        Add Preference
+
+      </button>
+
+    </div>
+
+  </div>
+
+
+  <!-- =====================================
+       2. SUCCESS MESSAGE
+  ====================================== -->
+
+  @if (successMessage) {
+
+    <div class="alert alert-success mt-3 mb-0"
+         role="status">
+
+      <i class="bi bi-check-circle-fill me-2"
+         aria-hidden="true"></i>
+
+      {{ successMessage }}
+
+    </div>
+
+  }
+
+
+  <!-- =====================================
+       3. ERROR MESSAGE
+  ====================================== -->
+
+  @if (errorMessage) {
+
+    <div class="alert alert-danger mt-3 mb-0"
+         role="alert">
+
+      <i class="bi bi-exclamation-triangle-fill me-2"
+         aria-hidden="true"></i>
+
+      {{ errorMessage }}
+
+    </div>
+
+  }
+
+
+  <!-- =====================================
+       4. LOADING STATE
+  ====================================== -->
+
+  @if (loading) {
+
+    <div class="preference-loading text-center py-4"
+         role="status">
+
+      <div class="spinner-border text-primary"
+           aria-hidden="true">
+      </div>
+
+      <p class="text-muted small mt-3 mb-0">
+
+        Loading fixture preferences...
+
+      </p>
+
+    </div>
+
+  } @else if (verified) {
+
+
+    <!-- =====================================
+         5. PREFERENCE SUMMARY
+    ====================================== -->
+
+    <div class="row g-3 mt-1">
+
+      <!-- Total League Matches -->
+
+      <div class="col-12 col-sm-4">
+
+        <div class="preference-stat-card">
+
+          <div class="preference-stat-icon league-icon">
+
+            <i class="bi bi-calendar-event"
+               aria-hidden="true"></i>
+
+          </div>
+
+          <div>
+
+            <div class="preference-stat-label">
+
+              League Matches
+
+            </div>
+
+            <div class="preference-stat-value">
+
+              {{ totalLeagueMatches }}
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <!-- Mandatory Preferences -->
+
+      <div class="col-6 col-sm-4">
+
+        <div class="preference-stat-card">
+
+          <div class="preference-stat-icon mandatory-icon">
+
+            <i class="bi bi-pin-angle-fill"
+               aria-hidden="true"></i>
+
+          </div>
+
+          <div>
+
+            <div class="preference-stat-label">
+
+              Mandatory
+
+            </div>
+
+            <div class="preference-stat-value">
+
+              {{ mandatoryPreferenceCount }}
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <!-- Best Effort Preferences -->
+
+      <div class="col-6 col-sm-4">
+
+        <div class="preference-stat-card">
+
+          <div class="preference-stat-icon best-effort-icon">
+
+            <i class="bi bi-stars"
+               aria-hidden="true"></i>
+
+          </div>
+
+          <div>
+
+            <div class="preference-stat-label">
+
+              Best Effort
+
+            </div>
+
+            <div class="preference-stat-value">
+
+              {{ bestEffortPreferenceCount }}
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+    <!-- =====================================
+         6. READ-ONLY STATE
+    ====================================== -->
+
+    @if (hasGeneratedFixtures || schedule.status !== 'DRAFT') {
+
+      <div class="preference-readonly-note mt-3"
+           role="status">
+
+        <i class="bi bi-lock-fill"
+           aria-hidden="true"></i>
+
+        <div>
+
+          <strong>Read-only mode</strong>
+
+          <p class="small mb-0">
+
+            Fixture preferences cannot be modified
+            after fixture generation or when the
+            schedule is no longer in DRAFT status.
+
+          </p>
+
+        </div>
+
+      </div>
+
+    } @else if (!fixturesVerified) {
+
+      <div class="alert alert-warning mt-3 mb-0"
+           role="status">
+
+        <i class="bi bi-info-circle me-2"
+           aria-hidden="true"></i>
+
+        Fixture availability must be verified
+        before preferences can be modified.
+
+      </div>
+
+    }
+
+
+    <!-- =====================================
+         7. ADD / EDIT PREFERENCE FORM
+    ====================================== -->
+
+    @if (formVisible) {
+
+      <div class="preference-form-panel mt-4">
+
+        <div class="preference-form-header">
+
+          <div>
+
+            <h6 class="mb-1">
+
+              <i class="bi me-2"
+                 [ngClass]="isEditing
+                   ? 'bi-pencil-square'
+                   : 'bi-plus-circle'"
+                 aria-hidden="true">
+              </i>
+
+              {{ isEditing
+                ? 'Edit Fixture Preference'
+                : 'Add Fixture Preference' }}
+
+            </h6>
+
+            <p class="text-muted small mb-0">
+
+              Select two teams from the same group
+              and configure their preferred match position.
+
+            </p>
+
+          </div>
+
+          <button
+            type="button"
+            class="btn-close"
+            aria-label="Close preference form"
+            [disabled]="saving"
+            (click)="cancelForm()">
+          </button>
+
+        </div>
+
+
+        <!-- Form Error -->
+
+        @if (formErrorMessage) {
+
+          <div class="alert alert-danger mt-3 mb-0"
+               role="alert">
+
+            <i class="bi bi-exclamation-circle me-2"
+               aria-hidden="true"></i>
+
+            {{ formErrorMessage }}
+
+          </div>
+
+        }
+
+
+        <form
+          [formGroup]="preferenceForm"
+          (ngSubmit)="savePreference()"
+          novalidate>
+
+          <fieldset [disabled]="!canEdit">
+
+            <div class="row g-3 mt-1">
+
+
+              <!-- =====================================
+                   7.1 GROUP SELECTION
+              ====================================== -->
+
+              <div class="col-12">
+
+                <label
+                  for="preference-group"
+                  class="form-label">
+
+                  Select Group
+
+                  <span class="text-danger">*</span>
+
+                </label>
+
+                <select
+                  id="preference-group"
+                  class="form-select"
+                  formControlName="groupId"
+                  [class.is-invalid]="
+                    preferenceForm.controls.groupId.touched &&
+                    preferenceForm.controls.groupId.invalid">
+
+                  <option value="">
+
+                    Select a group
+
+                  </option>
+
+                  @for (group of groups; track group.id) {
+
+                    <option [value]="group.id">
+
+                      {{ group.name }}
+                      ({{ group.totalTeams }} Teams)
+
+                    </option>
+
+                  }
+
+                </select>
+
+                @if (
+                  preferenceForm.controls.groupId.touched &&
+                  preferenceForm.controls.groupId.invalid
+                ) {
+
+                  <div class="invalid-feedback">
+
+                    Please select a group.
+
+                  </div>
+
+                }
+
+              </div>
+
+
+              <!-- =====================================
+                   7.2 TEAM 1 SELECTION
+              ====================================== -->
+
+              <div class="col-md-6">
+
+                <label
+                  for="preference-team-1"
+                  class="form-label">
+
+                  Team 1
+
+                  <span class="text-danger">*</span>
+
+                </label>
+
+                <select
+                  id="preference-team-1"
+                  class="form-select"
+                  formControlName="team1Id"
+                  [class.is-invalid]="
+                    preferenceForm.controls.team1Id.touched &&
+                    preferenceForm.controls.team1Id.invalid">
+
+                  <option value="">
+
+                    Select first team
+
+                  </option>
+
+                  @for (
+                    team of selectedGroupTeams;
+                    track team.tournamentTeamId
+                  ) {
+
+                    <option [value]="team.tournamentTeamId">
+
+                      {{ team.teamName }}
+
+                      @if (team.teamShortName) {
+
+                        ({{ team.teamShortName }})
+
+                      }
+
+                    </option>
+
+                  }
+
+                </select>
+
+                @if (
+                  preferenceForm.controls.team1Id.touched &&
+                  preferenceForm.controls.team1Id.invalid
+                ) {
+
+                  <div class="invalid-feedback">
+
+                    Please select the first team.
+
+                  </div>
+
+                }
+
+              </div>
+
+
+              <!-- =====================================
+                   7.3 TEAM 2 SELECTION
+              ====================================== -->
+
+              <div class="col-md-6">
+
+                <label
+                  for="preference-team-2"
+                  class="form-label">
+
+                  Team 2
+
+                  <span class="text-danger">*</span>
+
+                </label>
+
+                <select
+                  id="preference-team-2"
+                  class="form-select"
+                  formControlName="team2Id"
+                  [class.is-invalid]="
+                    preferenceForm.controls.team2Id.touched &&
+                    preferenceForm.controls.team2Id.invalid">
+
+                  <option value="">
+
+                    Select second team
+
+                  </option>
+
+                  @for (
+                    team of availableTeam2Options;
+                    track team.tournamentTeamId
+                  ) {
+
+                    <option [value]="team.tournamentTeamId">
+
+                      {{ team.teamName }}
+
+                      @if (team.teamShortName) {
+
+                        ({{ team.teamShortName }})
+
+                      }
+
+                    </option>
+
+                  }
+
+                </select>
+
+                @if (
+                  preferenceForm.controls.team2Id.touched &&
+                  preferenceForm.controls.team2Id.invalid
+                ) {
+
+                  <div class="invalid-feedback">
+
+                    Please select the second team.
+
+                  </div>
+
+                }
+
+              </div>
+
+
+              <!-- =====================================
+                   7.4 PREFERENCE TYPE
+              ====================================== -->
+
+              <div class="col-12">
+
+                <label
+                  for="preference-type"
+                  class="form-label">
+
+                  Preference Type
+
+                  <span class="text-danger">*</span>
+
+                </label>
+
+                <select
+                  id="preference-type"
+                  class="form-select"
+                  formControlName="preferenceType">
+
+                  <option value="EXACT_MATCH_POSITION">
+
+                    Exact Match Position
+
+                  </option>
+
+                  <option value="MATCH_POSITION_RANGE">
+
+                    Match Position Range
+
+                  </option>
+
+                </select>
+
+                <div class="form-text">
+
+                  @if (isExactPosition) {
+
+                    Schedule the selected match at
+                    one specific league position.
+
+                  } @else {
+
+                    Allow the scheduling engine to
+                    select any position within the range.
+
+                  }
+
+                </div>
+
+              </div>
+
+
+              <!-- =====================================
+                   7.5 MINIMUM / EXACT POSITION
+              ====================================== -->
+
+              <div [ngClass]="isExactPosition
+                     ? 'col-12'
+                     : 'col-md-6'">
+
+                <label
+                  for="preference-min-position"
+                  class="form-label">
+
+                  {{ isExactPosition
+                    ? 'Match Position'
+                    : 'Minimum Position' }}
+
+                  <span class="text-danger">*</span>
+
+                </label>
+
+                <input
+                  id="preference-min-position"
+                  type="number"
+                  class="form-control"
+                  formControlName="minimumPosition"
+                  min="1"
+                  [max]="totalLeagueMatches"
+                  step="1"
+                  placeholder="Enter match position"
+                  [class.is-invalid]="
+                    preferenceForm.controls.minimumPosition.touched &&
+                    preferenceForm.controls.minimumPosition.invalid">
+
+                @if (
+                  preferenceForm.controls.minimumPosition.touched &&
+                  preferenceForm.controls.minimumPosition.invalid
+                ) {
+
+                  <div class="invalid-feedback">
+
+                    Enter a whole number between
+                    1 and {{ totalLeagueMatches }}.
+
+                  </div>
+
+                }
+
+              </div>
+
+
+              <!-- =====================================
+                   7.6 MAXIMUM POSITION
+              ====================================== -->
+
+              @if (!isExactPosition) {
+
+                <div class="col-md-6">
+
+                  <label
+                    for="preference-max-position"
+                    class="form-label">
+
+                    Maximum Position
+
+                    <span class="text-danger">*</span>
+
+                  </label>
+
+                  <input
+                    id="preference-max-position"
+                    type="number"
+                    class="form-control"
+                    formControlName="maximumPosition"
+                    min="1"
+                    [max]="totalLeagueMatches"
+                    step="1"
+                    placeholder="Enter maximum position"
+                    [class.is-invalid]="
+                      preferenceForm.controls.maximumPosition.touched &&
+                      preferenceForm.controls.maximumPosition.invalid">
+
+                  @if (
+                    preferenceForm.controls.maximumPosition.touched &&
+                    preferenceForm.controls.maximumPosition.invalid
+                  ) {
+
+                    <div class="invalid-feedback">
+
+                      Enter a whole number between
+                      1 and {{ totalLeagueMatches }}.
+
+                    </div>
+
+                  }
+
+                </div>
+
+              }
+
+
+              <!-- =====================================
+                   7.7 AVAILABLE POSITION INFORMATION
+              ====================================== -->
+
+              <div class="col-12">
+
+                <div class="preference-position-info">
+
+                  <i class="bi bi-info-circle"
+                     aria-hidden="true"></i>
+
+                  <span>
+
+                    Available league match positions:
+
+                    <strong>
+
+                      1 – {{ totalLeagueMatches }}
+
+                    </strong>
+
+                    <br>
+
+                    <small>
+
+                      Knockout matches are not included
+                      in this position range.
+
+                    </small>
+
+                  </span>
+
+                </div>
+
+              </div>
+
+
+              <!-- =====================================
+                   7.8 PREFERENCE PRIORITY
+              ====================================== -->
+
+              <div class="col-12">
+
+                <div class="preference-priority-panel">
+
+                  <div class="form-check form-switch">
+
+                    <input
+                      id="preference-mandatory"
+                      type="checkbox"
+                      class="form-check-input"
+                      formControlName="mandatory">
+
+                    <label
+                      for="preference-mandatory"
+                      class="form-check-label fw-semibold">
+
+                      Mandatory Preference
+
+                    </label>
+
+                  </div>
+
+                  <div class="small text-muted mt-2">
+
+                    @if (
+                      preferenceForm.controls.mandatory.value
+                    ) {
+
+                      <i class="bi bi-pin-angle-fill me-1"
+                         aria-hidden="true"></i>
+
+                      The scheduling engine must satisfy
+                      this preference. Generation will fail
+                      if the preference cannot be satisfied.
+
+                    } @else {
+
+                      <i class="bi bi-stars me-1"
+                         aria-hidden="true"></i>
+
+                      Best effort: the scheduling engine
+                      will attempt to satisfy this preference.
+
+                    }
+
+                  </div>
+
+                </div>
+
+              </div>
+
+            </div>
+
+          </fieldset>
+
+
+          <!-- =====================================
+               7.9 FORM ACTIONS
+          ====================================== -->
+
+          <div class="preference-form-actions mt-4">
+
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              [disabled]="saving"
+              (click)="cancelForm()">
+
+              <i class="bi bi-x-lg me-1"
+                 aria-hidden="true"></i>
+
+              Cancel
+
+            </button>
+
+            <button
+              type="submit"
+              class="btn btn-primary"
+              [disabled]="!canSave"
+              [attr.aria-busy]="saving">
+
+              @if (saving) {
+
+                <span
+                  class="spinner-border spinner-border-sm me-2"
+                  aria-hidden="true">
+                </span>
+
+                Saving...
+
+              } @else {
+
+                <i class="bi bi-check-lg me-1"
+                   aria-hidden="true"></i>
+
+                {{ isEditing
+                  ? 'Update Preference'
+                  : 'Save Preference' }}
+
+              }
+
+            </button>
+
+          </div>
+
+        </form>
+
+      </div>
+
+    }
+
+
+    <!-- =====================================
+         8. DELETE CONFIRMATION PANEL
+    ====================================== -->
+
+    @if (pendingDeletePreference; as preference) {
+
+      <div class="preference-delete-panel mt-4"
+           role="alert">
+
+        <div class="d-flex align-items-start gap-3">
+
+          <div class="preference-delete-icon">
+
+            <i class="bi bi-exclamation-triangle-fill"
+               aria-hidden="true"></i>
+
+          </div>
+
+          <div class="flex-grow-1">
+
+            <h6 class="mb-2">
+
+              Delete Fixture Preference?
+
+            </h6>
+
+            <p class="mb-2">
+
+              Are you sure you want to remove
+              the following match preference?
+
+            </p>
+
+            <div class="fw-semibold">
+
+              {{ preference.team1Name }}
+
+              <span class="text-muted mx-1">vs</span>
+
+              {{ preference.team2Name }}
+
+            </div>
+
+            <div class="small mt-1">
+
+              {{ preference.groupName }}
+
+              · {{ getPositionLabel(preference) }}
+
+            </div>
+
+            <p class="small text-muted mt-2 mb-0">
+
+              This removes only the preference.
+              It does not delete either team,
+              the group or the match schedule.
+
+            </p>
+
+          </div>
+
+        </div>
+
+        <div class="preference-form-actions mt-3">
+
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            [disabled]="deleting"
+            (click)="cancelDeleteConfirmation()">
+
+            Cancel
+
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-danger"
+            [disabled]="!canEdit"
+            [attr.aria-busy]="deleting"
+            (click)="confirmDeletePreference()">
+
+            @if (deleting) {
+
+              <span
+                class="spinner-border spinner-border-sm me-2"
+                aria-hidden="true">
+              </span>
+
+              Deleting...
+
+            } @else {
+
+              <i class="bi bi-trash me-1"
+                 aria-hidden="true"></i>
+
+              Delete Preference
+
+            }
+
+          </button>
+
+        </div>
+
+      </div>
+
+    }
+
+
+    <!-- =====================================
+         9. SAVED PREFERENCES
+    ====================================== -->
+
+    <div class="saved-preferences-section mt-4">
+
+      <div class="d-flex align-items-center
+                  justify-content-between mb-3">
+
+        <h6 class="mb-0">
+
+          <i class="bi bi-list-check me-2"
+             aria-hidden="true"></i>
+
+          Saved Preferences
+
+        </h6>
+
+        <span class="badge bg-secondary">
+
+          {{ preferences.length }}
+
+        </span>
+
+      </div>
+
+
+      <!-- =====================================
+           9.1 EMPTY STATE
+      ====================================== -->
+
+      @if (preferences.length === 0) {
+
+        <div class="preference-empty-state">
+
+          <div class="preference-empty-icon">
+
+            <i class="bi bi-calendar2-check"
+               aria-hidden="true"></i>
+
+          </div>
+
+          <h6 class="mt-3 mb-2">
+
+            No Fixture Preferences
+
+          </h6>
+
+          <p class="text-muted small mb-3">
+
+            Fixture preferences are optional.
+            Without preferences, the scheduling engine
+            will use its existing match ordering logic.
+
+          </p>
+
+          @if (canEdit && !formVisible && !pendingDeletePreference) {
+
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm"
+              (click)="openAddForm()">
+
+              <i class="bi bi-plus-lg me-1"
+                 aria-hidden="true"></i>
+
+              Add First Preference
+
+            </button>
+
+          }
+
+        </div>
+
+      } @else {
+
+
+        <!-- =====================================
+             9.2 PREFERENCE CARDS
+        ====================================== -->
+
+        <div class="row g-3">
+
+          @for (
+            preference of preferences;
+            track preference.id
+          ) {
+
+            <div class="col-12 col-xl-6">
+
+              <article class="saved-preference-card">
+
+                <!-- Card Header -->
+
+                <div class="saved-preference-header">
+
+                  <span class="preference-group-label">
+
+                    <i class="bi bi-diagram-3 me-1"
+                       aria-hidden="true"></i>
+
+                    {{ preference.groupName }}
+
+                  </span>
+
+                  <span
+                    class="badge"
+                    [ngClass]="preference.mandatory
+                      ? 'bg-primary'
+                      : 'bg-light text-dark border'">
+
+                    {{ getPriorityLabel(preference) }}
+
+                  </span>
+
+                </div>
+
+
+                <!-- Team Matchup -->
+
+                <div class="preference-matchup">
+
+                  <div class="preference-team">
+
+                    <div class="preference-team-symbol">
+
+                      {{ preference.team1ShortName || 'T1' }}
+
+                    </div>
+
+                    <div class="preference-team-name">
+
+                      {{ preference.team1Name }}
+
+                    </div>
+
+                  </div>
+
+                  <div class="preference-versus">
+
+                    VS
+
+                  </div>
+
+                  <div class="preference-team">
+
+                    <div class="preference-team-symbol">
+
+                      {{ preference.team2ShortName || 'T2' }}
+
+                    </div>
+
+                    <div class="preference-team-name">
+
+                      {{ preference.team2Name }}
+
+                    </div>
+
+                  </div>
+
+                </div>
+
+
+                <!-- Position Information -->
+
+                <div class="preference-position-display">
+
+                  <div class="small text-muted mb-1">
+
+                    {{ getPreferenceTypeLabel(preference) }}
+
+                  </div>
+
+                  <div class="preference-position-value">
+
+                    <i class="bi bi-calendar2-event me-2"
+                       aria-hidden="true"></i>
+
+                    {{ getPositionLabel(preference) }}
+
+                  </div>
+
+                </div>
+
+
+                <!-- Card Footer -->
+
+                <div class="saved-preference-footer">
+
+                  <span class="small text-muted">
+
+                    <i class="bi bi-clock me-1"
+                       aria-hidden="true"></i>
+
+                    Updated
+
+                    {{ preference.updatedAt
+                       | date:'dd MMM yyyy, hh:mm a' }}
+
+                  </span>
+
+                  @if (!hasGeneratedFixtures && schedule.status === 'DRAFT') {
+
+                    <div class="saved-preference-actions">
+
+                      <button
+                        type="button"
+                        class="btn btn-outline-primary btn-sm"
+                        [disabled]="!canEdit || formVisible || !!pendingDeletePreference"
+                        (click)="openEditForm(preference)">
+
+                        <i class="bi bi-pencil-square me-1"
+                           aria-hidden="true"></i>
+
+                        Edit
+
+                      </button>
+
+                      <button
+                        type="button"
+                        class="btn btn-outline-danger btn-sm"
+                        [disabled]="!canEdit || formVisible || !!pendingDeletePreference"
+                        (click)="openDeleteConfirmation(preference)">
+
+                        <i class="bi bi-trash me-1"
+                           aria-hidden="true"></i>
+
+                        Delete
+
+                      </button>
+
+                    </div>
+
+                  }
+
+                </div>
+
+              </article>
+
+            </div>
+
+          }
+
+        </div>
+
+      }
+
+    </div>
+
+
+    <!-- =====================================
+         10. GENERATION INFORMATION
+    ====================================== -->
+
+    <div class="preference-generation-note mt-4">
+
+      <i class="bi bi-lightbulb"
+         aria-hidden="true"></i>
+
+      <div>
+
+        <strong>How fixture preferences work</strong>
+
+        <p class="small mb-0 mt-1">
+
+          Saved preferences are automatically applied
+          during fixture generation. Mandatory preferences
+          must be satisfied, while best-effort preferences
+          are attempted by the scheduling engine.
+
+          All existing scheduling constraints,
+          rest gaps and ground availability rules
+          continue to apply.
+
+        </p>
+
+      </div>
+
+    </div>
+
+  } @else {
+
+
+    <!-- =====================================
+         11. UNVERIFIED STATE
+    ====================================== -->
+
+    <div class="preference-empty-state mt-3">
+
+      <i class="bi bi-shield-exclamation fs-2"
+         aria-hidden="true"></i>
+
+      <h6 class="mt-3">
+
+        Preferences Not Verified
+
+      </h6>
+
+      <p class="text-muted small mb-3">
+
+        Refresh preferences to verify the current
+        group configuration and saved preferences.
+
+      </p>
+
+      @if (formVisible) {
+
+        @if (formErrorMessage) {
+
+          <p class="text-danger small"
+             role="alert">
+
+            {{ formErrorMessage }}
+
+          </p>
+
+        }
+
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          [disabled]="busy"
+          (click)="cancelForm()">
+
+          Cancel Unsaved Form
+
+        </button>
+
+      } @else {
+
+        <button
+          type="button"
+          class="btn btn-outline-primary btn-sm"
+          [disabled]="busy || actionsBlocked"
+          (click)="loadPreferences()">
+
+          <i class="bi bi-arrow-clockwise me-1"
+             aria-hidden="true"></i>
+
+          Retry
+
+        </button>
+
+      }
+
+    </div>
+
+  }
+
+</section>
